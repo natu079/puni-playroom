@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyxapp
+*.pyxres
+
+# Local scratch / exported build output
+.scratch/
+puni-playroom.html
+puni-playroom.pyxapp
+dist/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
