@@ -47,7 +47,7 @@ cat > "$DIST/index.html" <<'HTML'
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>PUNI PLAYROOM | ぷにぷに あそびば</title>
-  <meta name="description" content="2〜3歳から楽しめる、さわって遊ぶやさしいゲーム集。ぷにぷに・ふうせん・おえかき・あわあわ・つみき・がっきの6つのあそび。失敗も時間制限もありません。">
+  <meta name="description" content="2〜3歳から楽しめる、さわって遊ぶやさしいゲーム集。ぷにぷに・ふうせん・おえかき・あわあわ・つみき・がっき・いないいないばあ・ぬりえ・もぐら・まとあて・さかな・ドライブの12のあそび。失敗も時間制限もありません。">
 </head>
 <body>
   <noscript>PUNI PLAYROOM を遊ぶには JavaScript を有効にしてください。</noscript>
