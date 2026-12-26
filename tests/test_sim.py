@@ -24,8 +24,8 @@ _spec.loader.exec_module(m)
 
 DT = m.DT
 M = px.MOUSE_BUTTON_LEFT
-# centre of the one big card shown by the swipeable menu deck
-CARD_CENTER = (120.0, 82.0)
+# centres of the four cards in the 2x2 grid on every menu page
+CARD_CENTERS = ((64.0, 55.0), (176.0, 55.0), (64.0, 123.0), (176.0, 123.0))
 
 
 class Base(unittest.TestCase):
@@ -68,6 +68,11 @@ class Base(unittest.TestCase):
         self.dance = self.app.scenes[17]
         self.slide = self.app.scenes[18]
         self.doko = self.app.scenes[19]
+        self.fireworks = self.app.scenes[20]
+        self.swing = self.app.scenes[21]
+        self.train = self.app.scenes[22]
+        self.picnic = self.app.scenes[23]
+        self.snowman = self.app.scenes[24]
         st["log"].clear()
 
     # ---- pointer helpers --------------------------------------------------
@@ -137,28 +142,30 @@ class Base(unittest.TestCase):
         self.assertIsNone(self.app.wipe)
 
     def menu_snap(self, n=40):
-        """Let the card deck finish sliding without any pointer input."""
+        """Let the page slide finish without any pointer input."""
         for _ in range(n):
-            if abs(self.menu.target - self.menu.pos) < 1e-9:
+            if abs(self.menu.page_pos - self.menu.page) < 1e-9:
                 return
             self.menu.update(m.DT, m.Inp())
-        self.assertAlmostEqual(self.menu.pos, self.menu.target, places=6)
+        self.assertAlmostEqual(self.menu.page_pos, self.menu.page, places=6)
 
     def pick_card(self, i):
-        """Jump straight to card i (0..11) on the menu deck."""
+        """Jump straight to card i (0..23) on its 2x2 menu page."""
         menu = self.menu
         if self.app.scene_index != 0:
             self.app.open_scene(0)
-        menu.sel = i % len(menu.TILES)
-        menu.pos = float(i)
-        menu.target = float(i)
+        i %= len(menu.TILES)
+        menu.sel = i
+        menu.page = float(i // menu.PER_PAGE)
+        menu.page_pos = menu.page
         menu.drag = None
+        menu.kbd = False
         px._state["log"].clear()
 
     def open_from_menu(self, i):
         """Pick card i, tap it, and let the wipe finish."""
         self.pick_card(i)
-        self.tap_at(*CARD_CENTER)
+        self.tap_at(*CARD_CENTERS[i % self.menu.PER_PAGE])
         self.settle_wipe()
         px._state["log"].clear()
 
@@ -197,15 +204,17 @@ class MenuAndAppTests(Base):
         app = self.app
         self.assertEqual(app.scene_index, 0)
         self.assertIs(app.scene, self.menu)
-        self.assertEqual(len(app.scenes), 20)
+        self.assertEqual(len(app.scenes), 25)
         self.assertEqual(self.menu.sel, 0)
-        self.assertEqual(self.menu.pos, 0.0)
-        self.assertEqual(self.menu.target, 0.0)
-        self.assertEqual(len(self.menu.TILES), 19)
-        self.assertEqual([t[1] for t in self.menu.TILES], list(range(1, 20)))
+        self.assertEqual((self.menu.page, self.menu.page_pos), (0.0, 0.0))
+        self.assertEqual(len(self.menu.TILES), 24)
+        self.assertEqual([t[1] for t in self.menu.TILES], list(range(1, 25)))
         self.assertEqual(len(app.scenes) - 1, len(self.menu.TILES))
-        self.assertEqual(len(self.menu.ICONS), 19)
+        self.assertEqual(len(self.menu.ICONS), 24)
+        self.assertEqual(self.menu.PER_PAGE, 4)
+        self.assertEqual(self.menu.n_pages, 6)
         self.assertEqual(self.menu.TILES[0][1:3], (1, m.PINK))
+        self.assertEqual(self.menu.TILES[-1][1:3], (24, m.SLATE))
         self.assertIsNone(app.wipe)
         app.draw()
         for _ in range(20):
@@ -222,13 +231,16 @@ class MenuAndAppTests(Base):
         for i in range(len(self.menu.TILES)):
             self.pick_card(i)
             px._state["log"].clear()
-            self.tap_at(*CARD_CENTER)
+            self.tap_at(*CARD_CENTERS[i % self.menu.PER_PAGE])
             # the iris wipe has started, but the scene changes half-way through
             self.assertIsNotNone(app.wipe)
             self.assertEqual(app.wipe["index"], i + 1)
             self.assertEqual(app.wipe["col"], self.menu.TILES[i][2])
+            self.assertEqual((app.wipe["x"], app.wipe["y"]),
+                             CARD_CENTERS[i % self.menu.PER_PAGE])
             self.assertEqual(app.wipe["phase"], 0)
             self.assertEqual(app.scene_index, 0)
+            self.assertEqual(app._wipe_radius(), 0.0)
             # input is swallowed during the grow phase
             self.key(px.KEY_ESCAPE)
             self.assertEqual(app.scene_index, 0)
@@ -251,77 +263,112 @@ class MenuAndAppTests(Base):
             self.settle_wipe()
             self.assertEqual(app.scene_index, 0)
             self.assertIs(app.scene, self.menu)
-            self.assertEqual((self.menu.sel, self.menu.pos, self.menu.target),
-                             (i, float(i), float(i)))
+            page = float(i // self.menu.PER_PAGE)
+            self.assertEqual((self.menu.sel, self.menu.page, self.menu.page_pos),
+                             (i, page, page))
+            app.draw()
 
     def test_tap_outside_the_cards_does_not_open_anything(self):
         app = self.app
         self.pick_card(0)
-        for x, y in ((120, 8), (120, 176), (50, 150), (190, 150), (120, 22)):
+        for x, y in ((120, 8), (50, 176), (120, 80), (4, 40), (236, 100)):
             self.tap_at(x, y)
             self.assertIsNone(app.wipe)
             self.assertEqual(app.scene_index, 0)
             self.assertEqual(self.menu.sel, 0)
+            self.assertEqual(self.menu.page, 0.0)
+            self.assertIsNone(self.menu.drag)
             self.app.draw()
 
-    def test_keyboard_moves_around_the_loop_and_confirm_opens(self):
+    def test_keyboard_moves_around_the_grid_and_confirm_opens(self):
         menu = self.menu
-        self.assertEqual(menu.sel, 0)
+        self.assertEqual((menu.sel, menu.page), (0, 0.0))
+        self.assertFalse(menu.kbd)
         self.key(px.KEY_RIGHT)
         self.assertEqual(menu.sel, 1)
+        self.assertTrue(menu.kbd)
+        # right from the right-hand column flips to the next page's left column
         self.key(px.KEY_RIGHT)
+        self.assertEqual((menu.sel, menu.page), (4, 1.0))
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 1.0)
+        self.key(px.KEY_DOWN)
+        self.assertEqual(menu.sel, 6)
+        # left from the left-hand column flips to the previous page's right column
+        self.key(px.KEY_LEFT)
+        self.assertEqual((menu.sel, menu.page), (3, 0.0))
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 0.0)
+        self.key(px.KEY_LEFT)
         self.assertEqual(menu.sel, 2)
         self.menu_snap()
-        self.key(px.KEY_LEFT)
-        self.assertEqual(menu.sel, 1)
-        self.menu_snap()
-        self.key(px.KEY_LEFT)
-        self.assertEqual(menu.sel, 0)
-        self.menu_snap()
-        # left from the first card slides smoothly round to the last one
-        self.key(px.KEY_LEFT)
-        self.assertEqual(menu.sel, len(menu.TILES) - 1)
-        self.assertEqual(menu.target, -1.0)
-        self.assertLess(menu.pos, 0.0)
-        self.menu_snap()
-        self.assertAlmostEqual(menu.pos, -1.0)
-        self.key(px.KEY_RIGHT)
-        self.assertEqual(menu.sel, 0)
-        self.menu_snap()
-        # up / down do nothing on the single-row deck
+        # up / down simply toggle rows
         self.key(px.KEY_UP)
+        self.assertEqual(menu.sel, 0)
+        self.menu_snap()
+        self.key(px.KEY_UP)
+        self.assertEqual(menu.sel, 2)
         self.key(px.KEY_DOWN)
         self.assertEqual(menu.sel, 0)
-        # Space confirms and starts a wipe to POKE
+        self.app.draw()
+        # left from the top-left card slides back round to the last page
+        self.key(px.KEY_LEFT)
+        self.assertEqual((menu.sel, menu.page), (21, -1.0))
+        menu.update(DT, m.Inp())                     # the page slides over to it
+        self.assertLess(menu.page_pos, 0.0)          # ...easing towards -1.0
+        self.assertGreater(menu.page_pos, -1.0)
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, -1.0)
+        self.app.draw()
+        # and right from there wraps forward to the first page again
+        self.key(px.KEY_RIGHT)
+        self.assertEqual((menu.sel, menu.page), (0, 0.0))
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 0.0)
+        self.key(px.KEY_DOWN)
+        self.assertEqual(menu.sel, 2)
+        # Space confirms and starts a wipe to SCRIBBLE (card 2)
         self.key(px.KEY_SPACE)
         self.assertIsNotNone(self.app.wipe)
-        self.assertEqual(self.app.wipe["index"], 1)
+        self.assertEqual(self.app.wipe["index"], 3)
+        self.assertFalse(self.menu.kbd)
         self.settle_wipe()
-        self.assertEqual(self.app.scene_index, 1)
+        self.assertEqual(self.app.scene_index, 3)
 
     def test_each_confirm_key_opens_the_selected_card(self):
         for key in (px.KEY_SPACE, px.KEY_RETURN, px.KEY_Z, px.KEY_A,
                     px.GAMEPAD1_BUTTON_A, px.GAMEPAD1_BUTTON_START):
-            self.pick_card(2)
+            self.pick_card(14)                 # ROLL: page 3, bottom-left
             self.key(key)
             self.assertIsNotNone(self.app.wipe, key)
-            self.assertEqual(self.app.wipe["index"], 3, key)
+            self.assertEqual(self.app.wipe["index"], 15, key)
+            self.assertEqual(self.app.wipe["col"], m.SLATE, key)
+            self.assertEqual((self.app.wipe["x"], self.app.wipe["y"]),
+                             CARD_CENTERS[2], key)
             self.settle_wipe()
-            self.assertEqual(self.app.scene_index, 3, key)
+            self.assertEqual(self.app.scene_index, 15, key)
             self.app.open_scene(0)
 
     def test_gamepad_dpad_moves_selection_and_wraps(self):
         self.key(px.GAMEPAD1_BUTTON_DPAD_RIGHT)
         self.assertEqual(self.menu.sel, 1)
         self.key(px.GAMEPAD1_BUTTON_DPAD_RIGHT)
-        self.assertEqual(self.menu.sel, 2)
+        self.assertEqual((self.menu.sel, self.menu.page), (4, 1.0))
+        self.menu_snap()
         self.key(px.GAMEPAD1_BUTTON_DPAD_LEFT)
-        self.assertEqual(self.menu.sel, 1)
+        self.assertEqual((self.menu.sel, self.menu.page), (1, 0.0))
+        self.menu_snap()
         self.key(px.GAMEPAD1_BUTTON_DPAD_LEFT)
         self.assertEqual(self.menu.sel, 0)
         self.key(px.GAMEPAD1_BUTTON_DPAD_LEFT)
-        self.assertEqual(self.menu.sel, len(self.menu.TILES) - 1)
+        self.assertEqual((self.menu.sel, self.menu.page), (21, -1.0))
+        self.menu_snap()
         self.key(px.GAMEPAD1_BUTTON_DPAD_RIGHT)
+        self.assertEqual((self.menu.sel, self.menu.page), (0, 0.0))
+        self.menu_snap()
+        self.key(px.GAMEPAD1_BUTTON_DPAD_DOWN)
+        self.assertEqual(self.menu.sel, 2)
+        self.key(px.GAMEPAD1_BUTTON_DPAD_UP)
         self.assertEqual(self.menu.sel, 0)
 
     def test_home_button_returns_to_menu_from_every_scene(self):
@@ -393,13 +440,30 @@ class MenuAndAppTests(Base):
         self.release()
         self.settle_wipe()
         self.assertEqual(self.app.scene_index, 0)
-        self.assertEqual((self.menu.sel, self.menu.pos), (0, 0.0))
-        # tapping the centred card again re-opens the same scene
-        self.tap_at(*CARD_CENTER)
+        self.assertEqual((self.menu.sel, self.menu.page, self.menu.page_pos),
+                         (0, 0.0, 0.0))
+        # tapping the same card again re-opens the same scene
+        self.tap_at(*CARD_CENTERS[0])
         self.settle_wipe()
         self.assertEqual(self.app.scene_index, 1)
         self.assertEqual(self.poke.total_pokes, 1)
         self.assertEqual(kero.pokes, 1)
+
+    def test_menu_remembers_a_card_on_a_later_page(self):
+        self.open_from_menu(17)             # SLIDE: page 4, top-right
+        self.assertEqual(self.app.scene_index, 18)
+        self.tap_at(m.HOME_X, m.HOME_Y)
+        self.settle_wipe()
+        self.assertEqual(self.app.scene_index, 0)
+        self.assertEqual((self.menu.sel, self.menu.page, self.menu.page_pos),
+                         (17, 4.0, 4.0))
+        self.app.draw()
+        # a different card on the same page opens straight from there
+        self.tap_at(*CARD_CENTERS[0])       # bottom-left cell: DANCE (16)
+        self.settle_wipe()
+        self.assertEqual(self.app.scene_index, 17)
+        self.assertEqual(self.menu.sel, 16)
+        self.assertEqual(self.menu.page, 4.0)
 
     def test_open_scene_clears_queued_sfx_and_same_scene_is_noop(self):
         self.scene(1)
@@ -450,8 +514,10 @@ class MenuAndAppTests(Base):
             self.assertTrue(px.sounds[i].text.startswith("T320"))
         for slot in (m.SND_POP, m.SND_LEVEL, m.SND_FANFARE, m.SND_BALLOON,
                      m.SND_CLEAN, m.SND_SPARKLE, m.SND_TOK, m.SND_PEEK,
-                     m.SND_BOING, m.SND_TOOT, m.SND_MUNCH, m.BGM_LEAD, m.BGM_BASS):
-            self.assertTrue(px.sounds[slot].text)
+                     m.SND_BOING, m.SND_TOOT, m.SND_MUNCH, m.SND_WATER,
+                     m.SND_BELL, m.SND_WHEE, m.SND_BOOM, m.SND_WHISTLE,
+                     m.SND_SWOOSH, m.BGM_LEAD, m.BGM_BASS):
+            self.assertTrue(px.sounds[slot].text, slot)
         for slot in m.VOICE.values():
             self.assertTrue(px.sounds[slot].text)
         self.assertEqual(len(px.musics[0].channels), 2)
@@ -482,6 +548,384 @@ class MenuAndAppTests(Base):
             if step % 3 == 0:
                 app.draw()
         self.assertFalse(px._state["quit"])
+
+
+# ===========================================================================
+# Menu 2x2 page grid: swipes, arrows, dots, tapping cards
+# ===========================================================================
+
+
+class MenuGridTests(Base):
+    def test_swipe_left_and_right_flicks_turn_the_page(self):
+        menu = self.menu
+        # a short 30px flick left anywhere on the grid brings in the next page
+        self.drag(120, 82, 90, 82, steps=4)
+        self.assertEqual((menu.page, menu.sel), (1.0, 4))
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 1), px._state["log"])
+        self.assertIsNone(self.app.wipe)
+        self.assertEqual(self.app.scene_index, 0)
+        self.assertGreater(menu.page_pos, 0.0)       # still easing in
+        self.assertLess(menu.page_pos, 1.0)
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 1.0)
+        # flick right goes back to the first page
+        px._state["log"].clear()
+        self.drag(120, 82, 152, 82, steps=4)
+        self.assertEqual((menu.page, menu.sel), (0.0, 0))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 0.0)
+        # flick right again wraps gently round to the very last page
+        self.drag(120, 82, 152, 82, steps=4)
+        self.assertEqual((menu.page, menu.sel), (-1.0, 20))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        self.assertLess(menu.page_pos, 0.0)
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, -1.0)
+        self.app.draw()                              # wrapped page draws fine
+        # and swiping left from there comes back to POKE
+        self.drag(120, 82, 80, 84, steps=5)
+        self.assertEqual((menu.page, menu.sel), (0.0, 0))
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 0.0)
+        self.assertIsNone(self.app.wipe)
+        self.assertEqual(self.app.scene_index, 0)
+        # dragging anywhere in the grid band turns pages, even off the cards
+        self.drag(4, 60, 4 - 40, 60, steps=4)
+        self.assertEqual((menu.page, menu.sel), (1.0, 4))
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 1.0)
+        # ...but dragging across the title strip does nothing
+        self.drag(120, 10, 60, 10, steps=4)
+        self.assertEqual((menu.page, menu.sel), (1.0, 4))
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 1.0)
+        self.assertIsNone(self.menu.drag)
+        self.assertIsNone(self.app.wipe)
+
+    def test_pages_follow_the_finger_and_snap_to_the_nearest_page(self):
+        menu = self.menu
+        step = menu.PAGE_STEP
+        self.set_ptr(180, 60, pressed=True, held=True)   # on the BALLOONS card
+        self.app.update()
+        px._state["pressed"].discard(M)
+        self.set_ptr(140, 60, held=True)
+        self.app.update()
+        self.assertEqual(menu.sel, 1)
+        self.assertAlmostEqual(menu.page_pos, 40.0 / step, places=5)
+        self.assertIsNone(self.app.wipe)                 # dragging never opens
+        self.set_ptr(44, 60, held=True)
+        self.app.update()
+        self.assertAlmostEqual(menu.page_pos, 136.0 / step, places=5)
+        self.assertEqual(menu.sel, 5)                    # crossed half: MUSIC
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 1), px._state["log"])
+        self.assertTrue(any(p.kind == "star" for p in menu.particles))
+        self.set_ptr(10, 60, held=True)
+        self.app.update()
+        self.assertAlmostEqual(menu.page_pos, 170.0 / step, places=5)
+        self.app.draw()                                  # draws fine mid-drag
+        self.assertIsNone(self.app.wipe)
+        self.assertEqual(self.app.scene_index, 0)
+        self.set_ptr(10, 60, held=False)
+        self.app.update()
+        self.assertEqual((menu.page, menu.sel), (1.0, 5))
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 1.0)
+        self.assertEqual(self.app.scene_index, 0)
+        # a slow short drag under half a page snaps straight back
+        self.drag(160, 60, 140, 60, steps=4)
+        self.assertEqual((menu.page, menu.sel), (1.0, 5))
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 1.0)
+        # dragging past half a page settles on the next page even when slow
+        self.drag(160, 60, 160 - 150, 60, steps=6)
+        self.assertEqual((menu.page, menu.sel), (2.0, 9))
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 2.0)
+        self.assertEqual(self.app.scene_index, 0)
+
+    def test_tiny_wobble_on_a_card_opens_it_but_a_short_drag_does_not(self):
+        menu = self.menu
+        # press, wobble 5px, release on BALLOONS: counts as a tap -> opens it
+        self.set_ptr(176, 55, pressed=True, held=True)
+        self.app.update()
+        px._state["pressed"].discard(M)
+        self.set_ptr(181, 57, held=True)
+        self.app.update()
+        self.set_ptr(181, 57, held=False)
+        self.app.update()
+        self.assertIsNotNone(self.app.wipe)
+        self.assertEqual((self.app.wipe["index"], self.app.wipe["col"]), (2, m.YELLOW))
+        self.assertEqual((self.app.wipe["x"], self.app.wipe["y"]), (176.0, 55.0))
+        self.settle_wipe()
+        self.assertEqual(self.app.scene_index, 2)
+        # home again; the menu is still on page 0 and remembers BALLOONS
+        self.tap_at(m.HOME_X, m.HOME_Y)
+        self.settle_wipe()
+        self.assertEqual((menu.sel, menu.page, menu.page_pos), (1, 0.0, 0.0))
+        # a 30px drag that starts on a card turns the page instead of opening
+        self.drag(176, 55, 146, 55, steps=5)
+        self.assertEqual((menu.page, menu.sel), (1.0, 5))
+        self.menu_snap()
+        self.assertIsNone(self.app.wipe)
+        self.assertEqual(self.app.scene_index, 0)
+        # a 14px sideways drag snaps straight back and never opens either
+        self.drag(176, 55, 162, 55, steps=4)
+        self.assertEqual((menu.page, menu.sel), (1.0, 5))
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 1.0)
+        self.assertEqual(self.app.scene_index, 0)
+        self.assertIsNone(self.app.wipe)
+        # a small vertical wobble on a later-page card still counts as a tap
+        self.drag(176, 55, 178, 63, steps=4)
+        self.assertIsNotNone(self.app.wipe)
+        self.assertEqual(self.app.wipe["index"], 6)       # MUSIC
+        self.assertEqual((self.app.wipe["x"], self.app.wipe["y"]), (176.0, 55.0))
+        self.settle_wipe()
+        self.assertEqual(self.app.scene_index, 6)
+
+    def test_big_arrows_and_page_dots_turn_pages(self):
+        menu = self.menu
+        # big round arrow buttons flip exactly one page
+        self.tap_at(*menu.ARROW_R)
+        self.assertEqual((menu.page, menu.sel), (1.0, 4))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 1), px._state["log"])
+        self.assertIsNone(self.app.wipe)
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 1.0)
+        # even 14px off-centre still hits the big arrow
+        self.press_at(menu.ARROW_R[0] - 14, menu.ARROW_R[1])
+        self.release()
+        self.assertEqual((menu.page, menu.sel), (2.0, 8))
+        self.menu_snap()
+        self.press_at(menu.ARROW_L[0] + 14, menu.ARROW_L[1] + 4)
+        self.release()
+        self.assertEqual((menu.page, menu.sel), (1.0, 4))
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 1.0)
+        # holding an arrow does not spin the pages endlessly
+        self.set_ptr(menu.ARROW_R[0], menu.ARROW_R[1], pressed=True, held=True)
+        self.app.update()
+        px._state["pressed"].discard(M)
+        for _ in range(10):
+            self.app.update()
+        self.release()
+        self.assertEqual((menu.page, menu.sel), (2.0, 8))
+        self.menu_snap()
+        # 6 little dots sit in the middle of the bottom strip
+        n = menu.n_pages
+        self.assertEqual(n, 6)
+
+        def dot_x(i):
+            return 92.5 + i * menu.DOT_GAP
+
+        self.assertAlmostEqual(dot_x(0) + dot_x(n - 1), 240.0, places=5)
+        self.assertEqual(menu.DOT_Y, 171)
+        # tap the far-right dot to jump straight to the last page
+        px._state["log"].clear()
+        self.tap_at(dot_x(5), menu.DOT_Y + 4)
+        self.assertEqual((menu.page, menu.sel), (5.0, 20))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        self.assertIsNone(self.app.wipe)
+        self.assertEqual(self.app.scene_index, 0)
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 5.0)
+        self.app.draw()
+        # from the last page the shortest way back to dot 0 is forwards (a wrap)
+        self.tap_at(dot_x(0), menu.DOT_Y - 5)
+        self.assertEqual((menu.page, menu.sel), (6.0, 0))
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 6.0)
+        self.assertEqual(menu.page % n, 0)
+        self.app.draw()
+        # dot 3 from wrapped page 6 goes to page 9 (shows page 3: SHAPES..PUCHI)
+        self.tap_at(dot_x(3), menu.DOT_Y)
+        self.assertEqual((menu.page, menu.sel), (9.0, 12))
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 9.0)
+        self.assertEqual(menu.sel, 12)                    # SHAPES
+        # a dot band tap that lands on the active dot or far from the dots does nothing
+        before = (menu.page, menu.sel)
+        self.tap_at(dot_x(3) + 5.0, menu.DOT_Y + 9)       # still nearest dot 3
+        self.tap_at(60, menu.DOT_Y)                       # outside the dot strip
+        self.tap_at(menu.ARROW_L[0] + 40, menu.DOT_Y)     # gap, no control
+        self.assertEqual((menu.page, menu.sel), before)
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 9.0)
+        self.assertIsNone(self.app.wipe)
+
+    def test_arrow_buttons_and_dots_do_not_start_a_page_drag(self):
+        menu = self.menu
+        # press the right arrow and drag sideways: the page flips once, no drag
+        self.set_ptr(menu.ARROW_R[0], menu.ARROW_R[1], pressed=True, held=True)
+        self.app.update()
+        px._state["pressed"].discard(M)
+        for x in (220, 200, 170):
+            self.set_ptr(x, menu.ARROW_R[1], held=True)
+            self.app.update()
+        self.assertIsNone(menu.drag)
+        self.release()
+        self.app.update()
+        self.assertIsNone(menu.drag)
+        self.assertIsNone(self.app.wipe)
+        self.assertEqual((menu.page, menu.sel), (1.0, 4))
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, 1.0)
+        # pressing the far-right dot and wiggling only jumps once
+        dotx = 92.5 + 5 * menu.DOT_GAP
+        self.set_ptr(dotx, menu.DOT_Y, pressed=True, held=True)
+        self.app.update()
+        px._state["pressed"].discard(M)
+        for dx in (-20, -40, -70):
+            self.set_ptr(dotx + dx, menu.DOT_Y, held=True)
+            self.app.update()
+        self.assertIsNone(menu.drag)
+        self.assertIsNone(self.app.wipe)
+        self.assertEqual(self.app.scene_index, 0)
+        self.release()
+        self.app.update()
+        # dot 5 from page 1 is two steps the short way round (backwards, wrapping)
+        self.assertEqual((menu.page, menu.sel), (-1.0, 20))
+        self.menu_snap()
+        self.assertEqual(menu.page_pos, -1.0)
+        self.assertEqual(self.menu.page % menu.n_pages, 5)
+
+    def test_idle_hand_hint_appears_then_any_touch_resets_it(self):
+        menu = self.menu
+        for _ in range(int((menu.HINT_DELAY + 0.3) / DT)):
+            self.app.update()
+        self.assertGreater(menu.idle_t, menu.HINT_DELAY)
+        self.app.draw()
+        # touching the grid gap resets the timer but does not open a game
+        self.tap_at(120, 82)
+        self.assertLess(menu.idle_t, 0.1)
+        self.assertIsNone(self.app.wipe)
+        self.assertEqual(menu.page, 0.0)
+        self.app.draw()
+        for _ in range(int((menu.HINT_DELAY + 0.3) / DT)):
+            self.app.update()
+        self.assertGreater(menu.idle_t, menu.HINT_DELAY)
+        # turning a page resets the timer as well
+        self.tap_at(*menu.ARROW_R)
+        self.assertLess(menu.idle_t, 0.1)
+        self.menu_snap()
+        self.assertIsNone(self.app.wipe)
+        for _ in range(int((menu.HINT_DELAY + 0.3) / DT)):
+            self.app.update()
+        self.assertGreater(menu.idle_t, menu.HINT_DELAY)
+        # opening a game works while the hint is showing (page 1: PEEKABOO)
+        self.tap_at(*CARD_CENTERS[2])
+        self.assertIsNotNone(self.app.wipe)
+        self.assertEqual(self.app.wipe["index"], 7)
+        self.settle_wipe()
+        self.assertEqual(self.app.scene_index, 7)
+        # and the hint timer starts from scratch back on the menu
+        self.tap_at(m.HOME_X, m.HOME_Y)
+        self.settle_wipe()
+        self.assertEqual((menu.sel, menu.page, menu.page_pos), (6, 1.0, 1.0))
+        self.assertLess(menu.idle_t, 0.35)
+        self.app.draw()
+
+    def test_draw_all_cards_and_halfway_positions(self):
+        menu = self.menu
+        for i in range(len(menu.TILES)):
+            self.pick_card(i)
+            self.app.time += 0.06
+            self.app.frame += 1
+            self.app.draw()
+            menu.update(DT, m.Inp())
+            self.assertIsNone(self.app.wipe)
+        # keyboard ring drawing works on every page
+        for i in (0, 5, 10, 15, 20, 23):
+            self.pick_card(i)
+            menu.kbd = True
+            self.app.draw()
+        # a page caught half-way while being dragged still draws nicely
+        self.pick_card(0)
+        self.set_ptr(200, 60, pressed=True, held=True)
+        self.app.update()
+        px._state["pressed"].discard(M)
+        self.set_ptr(130, 60, held=True)
+        self.app.update()
+        self.app.draw()
+        self.assertGreater(menu.page_pos, 0.2)
+        self.release()
+        self.app.update()
+        self.menu_snap()
+        self.app.draw()
+        # ...and so does a frame resting exactly between two pages
+        self.pick_card(3)
+        menu.page_pos = 2.5
+        self.app.draw()
+        self.assertIsNone(self.app.wipe)
+
+    def test_wipe_locks_input_and_draws_both_sides(self):
+        app = self.app
+        self.pick_card(6)                      # PEEKABOO: page 1, bottom-left
+        self.tap_at(*CARD_CENTERS[2])
+        self.assertIsNotNone(app.wipe)
+        self.assertEqual(app.wipe["index"], 7)
+        self.assertEqual((app.wipe["x"], app.wipe["y"]), (64.0, 123.0))
+        self.assertEqual(app.wipe["col"], m.MINT)
+        self.assertEqual(app.wipe["phase"], 0)
+        self.assertEqual(app._wipe_radius(), 0.0)   # starts from a dot
+        app.draw()
+        app.update()                                # one frame: now growing
+        self.assertGreater(app._wipe_radius(), 0.0)
+        app.draw()                                  # growing iris over the menu
+        # input is ignored mid-transition
+        self.key(px.KEY_RIGHT)
+        self.press_at(*CARD_CENTERS[0])
+        self.assertEqual(app.wipe["index"], 7)
+        self.assertEqual(app.scene_index, 0)
+        self.assertEqual((self.menu.sel, self.menu.page), (6, 1.0))
+        self.assertIsNone(self.menu.drag)
+        self.release()
+        for _ in range(10):
+            app.update()
+            if app.scene_index == 7:
+                break
+        self.assertEqual(app.scene_index, 7)
+        self.assertEqual(app.wipe["phase"], 1)
+        self.assertGreater(app._wipe_radius(), 0.0)
+        app.draw()                             # shrinking iris over PEEKABOO
+        # a press while the iris shrinks is not passed on to the activity
+        self.press_at(120, 110)
+        self.assertEqual(self.peekaboo.revealed_count, 0)
+        self.release()
+        self.settle_wipe()
+        self.assertIsNone(app.wipe)
+        self.assertEqual(app._wipe_radius(), 0.0)
+        app.draw()
+        # the new scene works normally once the wipe is over
+        self.press_at(120, 110)
+        self.release()
+        self.assertEqual(self.peekaboo.revealed_count, 1)
+
+    def test_start_wipe_ignores_same_scene_and_double_calls(self):
+        app = self.app
+        app.start_wipe(0, 120, 90, m.PINK)
+        self.assertIsNone(app.wipe)
+        app.start_wipe(1, 120, 90, m.PINK)
+        self.assertIsNotNone(app.wipe)
+        app.start_wipe(2, 120, 90, m.MINT)      # ignored while one is running
+        self.assertEqual(app.wipe["index"], 1)
+        self.assertEqual(app.wipe["col"], m.PINK)
+        self.settle_wipe()
+        self.assertEqual(app.scene_index, 1)
+
+    def test_tap_card_plays_whoosh_and_wipe_from_its_own_corner(self):
+        self.pick_card(19)                    # FIREWORKS: page 4, bottom-right
+        px._state["log"].clear()
+        self.tap_at(*CARD_CENTERS[3])
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + (19 % 8)), px._state["log"])
+        self.assertEqual(self.app.wipe["index"], 20)
+        self.assertEqual((self.app.wipe["x"], self.app.wipe["y"]), (176.0, 123.0))
+        self.assertEqual(self.app.wipe["col"], m.NAVY)
+        self.settle_wipe()
+        self.assertEqual(self.app.scene_index, 20)
 
 
 # ===========================================================================
@@ -1181,245 +1625,6 @@ class MusicTests(Base):
 # ===========================================================================
 # MENU CAROUSEL (swiping, tapping, big arrows, idle hand)
 # ===========================================================================
-
-
-class MenuCarouselTests(Base):
-    def test_swipe_left_and_right_flicks_advance_one_card(self):
-        menu = self.menu
-        # a short 30px flick left brings the next card into the middle
-        self.drag(120, 82, 90, 82, steps=4)
-        self.assertEqual(menu.sel, 1)
-        self.assertEqual(menu.target, 1.0)
-        self.assertIn(("play", 2, m.SND_NOTE_BASE + 1), px._state["log"])
-        self.menu_snap()
-        self.assertEqual(menu.pos, 1.0)
-        self.assertIsNone(self.app.wipe)
-        self.assertEqual(self.app.scene_index, 0)
-        # flick right goes back to the first card
-        px._state["log"].clear()
-        self.drag(120, 82, 152, 82, steps=4)
-        self.assertEqual(menu.sel, 0)
-        self.menu_snap()
-        self.assertEqual(menu.pos, 0.0)
-        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
-        # flick right again wraps round to the very last card
-        self.drag(120, 82, 152, 82, steps=4)
-        self.assertEqual(menu.sel, len(menu.TILES) - 1)
-        self.assertEqual(menu.target, -1.0)
-        self.menu_snap()
-        self.assertAlmostEqual(menu.pos, -1.0)
-        # and swiping left from there comes back to POKE
-        self.drag(120, 82, 80, 84, steps=5)
-        self.assertEqual(menu.sel, 0)
-        self.menu_snap()
-        self.assertAlmostEqual(menu.pos, 0.0)
-        self.assertIsNone(self.app.wipe)
-        self.assertEqual(self.app.scene_index, 0)
-
-    def test_deck_follows_the_finger_and_snaps_to_the_nearest_card(self):
-        menu = self.menu
-        self.set_ptr(200, 82, pressed=True, held=True)
-        self.app.update()
-        px._state["pressed"].discard(M)
-        self.set_ptr(150, 82, held=True)
-        self.app.update()
-        self.assertEqual(menu.sel, 0)                 # 50/150 = 0.33 of a card
-        self.assertAlmostEqual(menu.pos, 50.0 / 150.0, places=5)
-        self.assertIsNone(self.app.wipe)              # dragging never opens
-        self.set_ptr(120, 82, held=True)
-        self.app.update()
-        self.assertEqual(menu.sel, 1)                 # 80/150 = 0.53: crossed half
-        self.assertIn(("play", 2, m.SND_NOTE_BASE + 1), px._state["log"])
-        self.assertTrue(any(p.kind == "star" for p in menu.particles))
-        self.set_ptr(20, 82, held=True)
-        self.app.update()
-        self.assertAlmostEqual(menu.pos, 180.0 / 150.0, places=5)
-        self.app.draw()                               # draws fine mid-drag
-        self.assertIsNone(self.app.wipe)
-        self.assertEqual(self.app.scene_index, 0)
-        self.set_ptr(20, 82, held=False)
-        self.app.update()
-        self.assertEqual(menu.sel, 1)                 # snapped to nearest
-        self.menu_snap()
-        self.assertAlmostEqual(menu.pos, 1.0)
-        self.assertEqual(self.app.scene_index, 0)
-
-    def test_tiny_wobble_counts_as_a_tap_but_a_short_drag_does_not_open(self):
-        menu = self.menu
-        # press, wobble 5px, release on the card: counts as a tap -> opens POKE
-        self.set_ptr(120, 82, pressed=True, held=True)
-        self.app.update()
-        px._state["pressed"].discard(M)
-        self.set_ptr(125, 84, held=True)
-        self.app.update()
-        self.set_ptr(125, 84, held=False)
-        self.app.update()
-        self.assertIsNotNone(self.app.wipe)
-        self.assertEqual(self.app.wipe["index"], 1)
-        self.settle_wipe()
-        self.assertEqual(self.app.scene_index, 1)
-        # home again; the deck is centred on POKE and remembers it
-        self.tap_at(m.HOME_X, m.HOME_Y)
-        self.settle_wipe()
-        self.assertEqual((menu.sel, menu.pos), (0, 0.0))
-        # a 30px drag that starts on the card advances instead of opening
-        self.drag(120, 82, 90, 82, steps=5)
-        self.menu_snap()
-        self.assertIsNone(self.app.wipe)
-        self.assertEqual(self.app.scene_index, 0)
-        self.assertEqual(menu.sel, 1)
-        # a 12px sideways drag snaps straight back and never opens either
-        self.drag(120, 82, 132, 82, steps=4)
-        self.menu_snap()
-        self.assertEqual(self.app.scene_index, 0)
-        self.assertEqual(menu.sel, 1)
-        self.assertIsNone(self.app.wipe)
-
-    def test_tap_on_peek_cards_and_big_arrows_moves_the_deck(self):
-        menu = self.menu
-        # tap the left peek strip -> previous card (wraps to the last one)
-        self.tap_at(16, 82)
-        self.assertEqual(menu.sel, len(menu.TILES) - 1)
-        self.assertIsNone(self.app.wipe)
-        self.menu_snap()
-        # tap the right peek strip -> next card (back to POKE)
-        self.tap_at(224, 82)
-        self.assertEqual(menu.sel, 0)
-        self.menu_snap()
-        # big round arrow buttons: even 14px off-centre (inside the 22px hit)
-        self.press_at(menu.ARROW_R[0] + 14, menu.ARROW_R[1])
-        self.release()
-        self.assertEqual(menu.sel, 1)
-        self.assertIsNone(self.app.wipe)
-        self.menu_snap()
-        self.press_at(menu.ARROW_L[0] - 14, menu.ARROW_L[1])
-        self.release()
-        self.assertEqual(menu.sel, 0)
-        self.menu_snap()
-        # holding an arrow does not spin the deck endlessly
-        self.set_ptr(menu.ARROW_R[0], menu.ARROW_R[1], pressed=True, held=True)
-        self.app.update()
-        px._state["pressed"].discard(M)
-        for _ in range(10):
-            self.app.update()
-        self.release()
-        self.assertEqual(menu.sel, 1)
-        self.menu_snap()
-        self.assertEqual(self.app.scene_index, 0)
-
-    def test_arrow_buttons_do_not_start_a_card_drag(self):
-        menu = self.menu
-        # press the right arrow and drag sideways: it must not open anything
-        self.set_ptr(menu.ARROW_R[0], menu.ARROW_R[1], pressed=True, held=True)
-        self.app.update()
-        px._state["pressed"].discard(M)
-        for x in (230, 220, 200):
-            self.set_ptr(x, menu.ARROW_R[1], held=True)
-            self.app.update()
-        self.release()
-        self.app.update()
-        self.assertIsNone(menu.drag)
-        self.assertIsNone(self.app.wipe)
-        self.assertEqual(menu.sel, 1)
-        self.menu_snap()
-
-    def test_idle_hand_hint_appears_then_any_touch_resets_it(self):
-        menu = self.menu
-        for _ in range(int((menu.HINT_DELAY + 0.3) / DT)):
-            self.app.update()
-        self.assertGreater(menu.idle_t, menu.HINT_DELAY)
-        self.app.draw()
-        # touching a peek card resets the timer but does not open a game
-        self.tap_at(224, 82)
-        self.assertLess(menu.idle_t, 0.1)
-        self.assertIsNone(self.app.wipe)
-        self.menu_snap()
-        self.app.draw()
-        for _ in range(int((menu.HINT_DELAY + 0.3) / DT)):
-            self.app.update()
-        self.assertGreater(menu.idle_t, menu.HINT_DELAY)
-        # opening a game works while the hint is showing
-        self.tap_at(*CARD_CENTER)
-        self.assertIsNotNone(self.app.wipe)
-        self.settle_wipe()
-        self.assertEqual(self.app.scene_index, 2)
-        # and the hint timer starts from scratch back on the menu
-        # (only the few frames of the iris reveal have ticked so far)
-        self.tap_at(m.HOME_X, m.HOME_Y)
-        self.settle_wipe()
-        self.assertLess(menu.idle_t, 0.35)
-
-    def test_draw_all_cards_and_halfway_positions(self):
-        menu = self.menu
-        for i in range(len(menu.TILES)):
-            self.pick_card(i)
-            self.app.time += 0.06
-            self.app.frame += 1
-            self.app.draw()
-            menu.update(DT, m.Inp())
-            self.assertIsNone(self.app.wipe)
-        # a card caught half-way between two positions still draws nicely
-        self.pick_card(0)
-        self.set_ptr(200, 82, pressed=True, held=True)
-        self.app.update()
-        px._state["pressed"].discard(M)
-        self.set_ptr(150, 82, held=True)
-        self.app.update()
-        self.app.draw()
-        self.release()
-        self.app.update()
-        self.menu_snap()
-        self.app.draw()
-
-    def test_wipe_locks_input_and_draws_both_sides(self):
-        app = self.app
-        self.pick_card(6)                      # PEEKABOO
-        self.tap_at(*CARD_CENTER)
-        self.assertIsNotNone(app.wipe)
-        self.assertEqual(app.wipe["phase"], 0)
-        self.assertEqual(app._wipe_radius(), 0.0)   # starts from a dot
-        app.draw()
-        app.update()                                # one frame: now growing
-        self.assertGreater(app._wipe_radius(), 0.0)
-        app.draw()                                  # growing iris over the menu
-        # input is ignored mid-transition
-        self.key(px.KEY_RIGHT)
-        self.press_at(*CARD_CENTER)
-        self.release()
-        self.assertEqual(app.wipe["index"], 7)
-        self.assertEqual(app.scene_index, 0)
-        for _ in range(10):
-            app.update()
-            if app.scene_index == 7:
-                break
-        self.assertEqual(app.scene_index, 7)
-        self.assertEqual(app.wipe["phase"], 1)
-        self.assertGreater(app._wipe_radius(), 0.0)
-        app.draw()                             # shrinking iris over PEEKABOO
-        # a press while the iris shrinks is not passed on to the activity
-        self.press_at(120, 110)
-        self.assertEqual(self.peekaboo.revealed_count, 0)
-        self.release()
-        self.settle_wipe()
-        self.assertIsNone(app.wipe)
-        self.assertEqual(app._wipe_radius(), 0.0)
-        app.draw()
-        # the new scene works normally once the wipe is over
-        self.press_at(120, 110)
-        self.release()
-        self.assertEqual(self.peekaboo.revealed_count, 1)
-
-    def test_start_wipe_ignores_same_scene_and_double_calls(self):
-        app = self.app
-        app.start_wipe(0, 120, 90, m.PINK)
-        self.assertIsNone(app.wipe)
-        app.start_wipe(1, 120, 90, m.PINK)
-        self.assertIsNotNone(app.wipe)
-        app.start_wipe(2, 120, 90, m.MINT)      # ignored while one is running
-        self.assertEqual(app.wipe["index"], 1)
-        self.assertEqual(app.wipe["col"], m.PINK)
-        self.settle_wipe()
-        self.assertEqual(app.scene_index, 1)
 
 
 # ===========================================================================
@@ -3075,6 +3280,855 @@ class DokoTests(Base):
                 s.draw()
         s.draw()
         self.assertGreaterEqual(s.stars, 1)
+
+# ===========================================================================
+# FIREWORKS
+# ===========================================================================
+
+
+class FireworksTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(20)
+        self.s = self.fireworks
+        px._state["log"].clear()
+
+    def ticks(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def test_setup_launch_and_burst_score(self):
+        s = self.s
+        self.assertEqual((s.stars, s.note_i, s.party_t), (0, 0, 0.0))
+        self.assertEqual(len(s.twinkles), 38)
+        self.assertTrue(s.houses)
+        s.draw()
+        # tapping the sky sends a rocket up to that spot; nothing scores yet
+        s.update(DT, m.Inp(px=80, py=70, pressed=True, held=True))
+        self.assertEqual(len(s.rockets), 1)
+        r = s.rockets[0]
+        self.assertEqual((r["x1"], r["y1"]), (80.0, 70.0))
+        self.assertEqual(r["y0"], 156.0)
+        self.assertTrue(r["score"])
+        self.assertEqual(s.stars, 0)
+        self.assertFalse(any(p.kind == "star" for p in s.particles))
+        s.draw()                                     # rocket climbing
+        self.ticks(8)
+        self.assertEqual(s.rockets, [])
+        self.assertEqual(s.stars, 1)
+        self.assertTrue(s.flashes)
+        self.assertTrue(any(p.kind == "star" for p in s.particles))
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        self.assertIn(("play", 3, m.SND_BOOM), px._state["log"])
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        s.draw()                                     # burst + flash + stars
+
+    def test_taps_are_clamped_and_any_key_fires_a_random_rocket(self):
+        s = self.s
+        # corners are clamped so rockets always burst on screen
+        s.update(DT, m.Inp(px=2, py=176, pressed=True))
+        self.assertEqual((s.rockets[0]["x1"], s.rockets[0]["y1"]), (16.0, 126.0))
+        s.update(DT, m.Inp(px=238, py=4, pressed=True))
+        self.assertEqual((s.rockets[-1]["x1"], s.rockets[-1]["y1"]), (224.0, 30.0))
+        self.assertEqual(s.color_i, 2)
+        s.rockets.clear()
+        for i in range(5):
+            s.update(DT, m.Inp(any_pressed=True))
+            r = s.rockets[-1]
+            self.assertTrue(45.0 <= r["x1"] <= 195.0)
+            self.assertTrue(42.0 <= r["y1"] <= 104.0)
+            self.ticks(10)
+            self.assertEqual(s.stars, i + 1)
+            s.draw()
+        # each of the five bursts steps the melody along
+        for i in range(5):
+            self.assertIn(("play", 2, m.SND_NOTE_BASE + (i % 8)), px._state["log"])
+        self.assertGreater(s.party_t, 0.0)           # the fifth burst is a party
+
+    def test_holding_keeps_launching_rockets(self):
+        s = self.s
+        s.update(DT, m.Inp(px=120, py=80, pressed=True, held=True))
+        self.assertEqual(s.stars, 0)
+        for k in range(15):
+            s.update(DT, m.Inp(px=120, py=80, held=True))
+            if k == 4:
+                s.draw()
+        self.ticks(14)
+        self.assertEqual(s.stars, 2)                 # press + one held repeat
+        self.assertEqual(s.rockets, [])
+        # with nobody touching the screen no more rockets appear by themselves
+        self.ticks(20)
+        self.assertEqual(s.stars, 2)
+        self.assertEqual(s.rockets, [])
+
+    def test_five_bursts_start_a_fireworks_party_and_reset(self):
+        s = self.s
+        for i in range(4):
+            s.update(DT, m.Inp(px=60 + i * 24, py=70, pressed=True))
+            self.ticks(10)
+            self.assertEqual(s.stars, i + 1)
+            self.assertEqual(s.party_t, 0.0)
+            self.assertEqual(s.rockets, [])
+        px._state["log"].clear()
+        s.update(DT, m.Inp(px=180, py=64, pressed=True))
+        self.ticks(10)
+        self.assertEqual(s.stars, 5)
+        self.assertGreater(s.party_t, 0.0)
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.assertTrue(s.rockets)                   # the party fires its own rockets
+        self.assertTrue(s.flashes)
+        self.flush_q()
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        # tapping during the party still launches pretty rockets, never extra stars
+        s.update(DT, m.Inp(px=100, py=60, pressed=True))
+        self.assertEqual(s.stars, 5)
+        self.ticks(12)
+        self.assertEqual(s.stars, 5)
+        self.assertGreater(s.party_t, 0.0)
+        s.draw()
+        # let the party play out and finish
+        for k in range(140):
+            s.update(DT, m.Inp())
+            if k % 12 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.stars, s.note_i), (0, 0))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        # stray party rockets still in the air must not score for the new round
+        self.ticks(16)
+        self.assertEqual(s.rockets, [])
+        self.assertEqual(s.stars, 0)
+        self.assertEqual(s.party_t, 0.0)
+        s.draw()
+        # the next round starts counting from zero again
+        s.update(DT, m.Inp(any_pressed=True))
+        self.ticks(10)
+        self.assertEqual(s.stars, 1)
+        self.assertEqual(s.note_i, 1)
+
+    def test_idle_hint_and_party_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 25 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        self.assertEqual(s.stars, 0)
+        s.draw()
+        s.update(DT, m.Inp(px=120, py=80, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        s.draw()
+        self.ticks(10)
+        self.assertEqual(s.stars, 1)
+        s.draw()
+        for i in range(4):
+            s.update(DT, m.Inp(px=50 + i * 30, py=60 + i * 6, pressed=True))
+            s.draw()
+            for k in range(10):
+                s.update(DT, m.Inp())
+                if k % 3 == 0:
+                    s.draw()
+        self.assertGreater(s.party_t, 0.0)
+        self.assertEqual(s.stars, 5)
+        for k in range(40):
+            s.update(DT, m.Inp())
+            if k % 5 == 0:
+                s.draw()
+
+
+# ===========================================================================
+# SWING
+# ===========================================================================
+
+
+class SwingTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(21)
+        self.s = self.swing
+        px._state["log"].clear()
+
+    def push(self):
+        self.s.update(DT, m.Inp(px=120, py=80, pressed=True))
+
+    def ticks(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def test_setup_at_rest_and_draw(self):
+        s = self.s
+        self.assertEqual((s.theta, s.omega, s.stars, s.party_t), (0.0, 0.0, 0, 0.0))
+        self.assertEqual(len(s.creatures), 3)
+        self.assertEqual((s.puni.kind, s.kero.kind, s.piyo.kind), ("puni", "kero", "piyo"))
+        s.update(DT, m.Inp())
+        self.assertAlmostEqual(s.puni.x, 120.0, places=3)
+        self.assertAlmostEqual(s.puni.y, 126.0, places=3)
+        self.assertAlmostEqual(s.kero.x, s.kero.ax, places=3)
+        self.assertAlmostEqual(s.piyo.y, s.piyo.ay, places=3)
+        s.draw()
+
+    def test_push_swings_in_the_current_direction_and_scores(self):
+        s = self.s
+        self.push()
+        self.assertEqual(s.stars, 1)
+        self.assertGreater(s.omega, 0.5)
+        self.assertGreater(s.puni.sq, 0.2)            # squash & stretch on the kick
+        self.assertGreater(s.puni.happy, 0.0)
+        self.assertIn(("play", 3, m.SND_SWOOSH), px._state["log"])
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertTrue(any(p.kind == "star" for p in s.particles))
+        s.draw()
+        # the pendulum swings forward, slows down and comes back the other way
+        self.ticks(8)
+        self.assertGreater(s.theta, 0.1)
+        thetas = []
+        for _ in range(60):
+            s.update(DT, m.Inp())
+            thetas.append(s.theta)
+        self.assertLessEqual(max(thetas), s.MAX_ANGLE + 1e-6)
+        self.assertTrue(any(t < -0.05 for t in thetas[8:]))
+        # once it is heading back, a tap kicks it further in that same direction
+        s.theta, s.omega = -0.1, -0.6
+        self.push()
+        self.assertEqual(s.stars, 2)
+        self.assertLess(s.omega, -1.0)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 1), px._state["log"])
+        # speed is capped so Puni never swings right off the screen
+        s.theta, s.omega = 0.5, 1.9
+        self.push()
+        self.assertEqual(s.stars, 3)
+        self.assertLessEqual(s.omega, s.MAX_OMEGA)
+        self.assertGreater(s.omega, 1.8)
+        self.ticks(6)
+        self.assertLessEqual(abs(s.theta), s.MAX_ANGLE + 1e-6)
+        s.draw()
+
+    def test_any_key_pushes_and_holding_only_pauses_the_hint(self):
+        s = self.s
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 1)
+        self.assertIn(("play", 3, m.SND_SWOOSH), px._state["log"])
+        for _ in range(20):
+            s.update(DT, m.Inp(held=True))
+        self.assertEqual(s.stars, 1)                  # holding does not keep kicking
+        self.assertEqual(s.idle_t, 0.0)
+        s.update(DT, m.Inp(px=40, py=140, pressed=True))
+        self.assertEqual(s.stars, 2)
+
+    def test_spectators_cheer_at_the_top_of_the_swing(self):
+        s = self.s
+        s.theta, s.omega = 0.8, 0.0
+        s.update(DT, m.Inp())
+        self.assertTrue(s.cheered)
+        self.assertGreater(s.kero.happy, 0.0)
+        self.assertGreater(s.piyo.happy, 0.0)
+        self.assertGreater(s.kero.vz, 0.0)
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        s.draw()
+        # once the swing drops low again the cheer flag resets for the next pass
+        s.theta, s.omega = 0.05, -0.05
+        s.update(DT, m.Inp())
+        self.assertFalse(s.cheered)
+        # and it can cheer again on the other side
+        s.theta, s.omega = -0.8, 0.0
+        s.update(DT, m.Inp())
+        self.assertTrue(s.cheered)
+
+    def test_five_pushes_party_and_reset(self):
+        s = self.s
+        for i in range(4):
+            self.push()
+            self.ticks(10)
+            self.assertEqual(s.stars, i + 1)
+            self.assertEqual(s.party_t, 0.0)
+            self.assertLessEqual(abs(s.theta), s.MAX_ANGLE + 1e-6)
+            s.draw()
+        px._state["log"].clear()
+        self.push()
+        self.assertEqual(s.stars, 5)
+        self.assertAlmostEqual(s.party_t, s.PARTY_LEN - DT)   # party just began
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        self.assertGreater(s.kero.happy, 0.0)
+        self.assertGreater(s.piyo.happy, 0.0)
+        self.assertGreater(s.kero.vz, 0.0)
+        self.assertLessEqual(abs(s.omega), s.MAX_OMEGA + 0.15)
+        self.flush_q()
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        # pushing during the party still swings, but does not score extra stars
+        self.push()
+        self.assertEqual(s.stars, 5)
+        self.assertGreater(s.party_t, 0.0)
+        s.draw()
+        # party winds down; the swing keeps its momentum, stars and melody reset
+        for k in range(int(s.PARTY_LEN / DT) + 4):
+            s.update(DT, m.Inp())
+            if k % 15 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.stars, s.note_i), (0, 0))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        self.push()
+        self.assertEqual(s.stars, 1)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.2) / DT)):
+            s.update(DT, m.Inp())
+            if k % 15 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        self.assertLess(abs(s.omega), 0.05)
+        s.draw()
+        self.push()
+        self.assertLess(s.idle_t, 0.1)
+        self.assertEqual(s.stars, 1)
+        for k in range(60):
+            s.update(DT, m.Inp())
+            if k % 6 == 0:
+                s.draw()
+        self.assertGreater(abs(s.puni.x - 120.0), 5.0)
+
+
+# ===========================================================================
+# TRAIN
+# ===========================================================================
+
+
+class TrainTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(22)
+        self.s = self.train
+        px._state["log"].clear()
+
+    def ticks(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def wait_seat(self, car, n=30):
+        for _ in range(n):
+            if self.s.seats[car] is not None:
+                return
+            self.s.update(DT, m.Inp())
+        self.fail("friend never sat down")
+
+    def test_setup_three_waiting_friends_and_draw(self):
+        s = self.s
+        self.assertEqual(len(s.friends), 3)
+        kinds = [f["kind"] for f in s.friends]
+        self.assertEqual(len(set(kinds)), 3)
+        for k in kinds:
+            self.assertIn(k, m.SPECIES)
+        self.assertTrue(all(f["state"] == "wait" for f in s.friends))
+        self.assertEqual(s.seats, [None, None, None])
+        self.assertEqual((s.stars, s.state, s.train_x), (0, "board", 0.0))
+        self.assertEqual([f["wi"] for f in s.friends], [0, 1, 2])
+        s.update(DT, m.Inp())
+        for f in s.friends:
+            self.assertAlmostEqual(f["c"].x, s.WAIT_XS[f["wi"]])
+            self.assertAlmostEqual(f["c"].y, s.WAIT_Y)
+        self.assertAlmostEqual(s.puni.x, s.ENGINE_X + 12.0)
+        s.draw()
+
+    def test_tap_a_waiting_friend_boards_the_first_carriage(self):
+        s = self.s
+        f2 = s.friends[2]
+        # generous 20px hit area: tap below-right of the third friend
+        s.update(DT, m.Inp(px=s.WAIT_XS[2] + 10, py=s.WAIT_Y + 12, pressed=True))
+        self.assertEqual(f2["state"], "fly")
+        self.assertEqual(f2["car"], 0)
+        self.assertGreater(f2["c"].happy, 0.0)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        self.assertTrue(any(p.kind == "note" for p in s.particles))
+        self.assertEqual(s.stars, 0)
+        s.draw()                                     # flying through the air
+        self.wait_seat(0)
+        self.assertEqual(f2["state"], "seat")
+        self.assertIs(s.seats[0], f2)
+        self.assertEqual(s.stars, 1)
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        self.flush_q()
+        self.assertIn(("play", 3, m.VOICE[f2["kind"]]), px._state["log"])
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        self.assertAlmostEqual(f2["c"].x, s.CAR_XS[0] + s.train_x)
+        self.assertAlmostEqual(f2["c"].y, 134.0)
+        self.assertEqual(s.state, "board")
+        s.draw()
+
+    def test_tapping_anywhere_or_any_key_boards_next_friend_in_order(self):
+        s = self.s
+        # tapping empty sky waves the leftmost waiting friend aboard
+        s.update(DT, m.Inp(px=60, py=50, pressed=True))
+        self.assertEqual([f["state"] for f in s.friends], ["fly", "wait", "wait"])
+        self.assertEqual(s.friends[0]["car"], 0)
+        # any key waves the next one aboard while the first is still flying
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual([f["state"] for f in s.friends], ["fly", "fly", "wait"])
+        self.assertEqual(s.friends[1]["car"], 1)
+        self.assertEqual(s.stars, 0)
+        self.wait_seat(0)
+        self.assertEqual(s.stars, 1)
+        self.assertEqual(s.state, "board")
+        s.draw()
+        # a tap far from everyone boards the last waiting friend into car 3
+        s.update(DT, m.Inp(px=120, py=40, pressed=True))
+        self.assertEqual(s.friends[2]["state"], "fly")
+        self.assertEqual(s.friends[2]["car"], 2)
+        self.wait_seat(1)
+        self.wait_seat(2)
+        self.assertEqual(s.stars, 3)
+        self.assertEqual(s.state, "leave")
+        self.assertEqual(s.seats, s.friends)
+
+    def test_third_friend_departs_trains_leave_and_new_round(self):
+        s = self.s
+        for i in range(3):
+            s.update(DT, m.Inp(any_pressed=True))
+            if i < 2:
+                self.ticks(2)
+        self.assertEqual([f["state"] for f in s.friends], ["fly", "fly", "fly"])
+        self.assertEqual(s.stars, 0)
+        self.assertEqual(s.state, "board")
+        for _ in range(30):
+            s.update(DT, m.Inp())
+            if s.state == "leave":
+                break
+        self.assertEqual(s.state, "leave")
+        self.assertEqual(s.stars, 3)
+        self.assertTrue(all(f["state"] == "seat" for f in s.friends))
+        self.assertEqual(s.seats, s.friends)
+        self.assertGreater(s.leave_t, 0.0)
+        self.assertIn(("play", 3, m.SND_WHISTLE), px._state["log"])
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(18)
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        self.assertIsNone(self.app.wipe)
+        self.assertEqual(self.app.scene_index, 22)
+        s.draw()
+        # the train puffs to the right; taps during the send-off only sparkle
+        x_before = s.train_x
+        px._state["log"].clear()
+        s.update(DT, m.Inp(px=60, py=60, pressed=True))
+        self.assertGreater(s.train_x, x_before)
+        self.assertGreater(s.puni.x, s.ENGINE_X + 12.0)
+        self.assertEqual(s.stars, 3)
+        self.assertTrue(any(p.kind == "star" for p in s.particles))
+        self.assertNotIn(("play", 2, m.SND_NOTE_BASE + 3), px._state["log"])
+        self.assertEqual(s.state, "leave")
+        s.draw()
+        for k in range(90):
+            if s.state == "board":
+                break
+            s.update(DT, m.Inp())
+            if k % 6 == 0:
+                s.draw()
+        self.assertEqual(s.state, "board")
+        self.assertEqual((s.stars, s.train_x, s.seats), (0, 0.0, [None, None, None]))
+        self.assertEqual(s.note_i, 0)
+        self.assertAlmostEqual(s.puni.x, s.ENGINE_X + 12.0)
+        self.assertTrue(all(f["state"] == "wait" for f in s.friends))
+        self.assertEqual(len(set(f["kind"] for f in s.friends)), 3)
+        self.assertEqual([f["wi"] for f in s.friends], [0, 1, 2])
+        self.assertTrue(all(f["car"] is None for f in s.friends))
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        s.draw()
+        # the fresh round is ready to play again
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.friends[0]["state"], "fly")
+        self.wait_seat(0)
+        self.assertEqual(s.stars, 1)
+        self.assertEqual(s.state, "board")
+        s.draw()
+
+    def test_extra_taps_while_everyone_is_flying_only_sparkle(self):
+        s = self.s
+        for _ in range(5):
+            s.update(DT, m.Inp(px=120, py=40, pressed=True))
+        self.assertEqual([f["state"] for f in s.friends], ["fly", "fly", "fly"])
+        self.assertTrue(any(p.kind == "star" for p in s.particles))
+        self.assertEqual(s.stars, 0)
+        self.assertEqual(s.state, "board")
+        for _ in range(20):
+            s.update(DT, m.Inp())
+            if s.state == "leave":
+                break
+        self.assertEqual(s.state, "leave")
+        self.assertEqual(s.stars, 3)
+        s.draw()
+
+    def test_idle_hint_resets_on_touch_and_draw_smoke(self):
+        s = self.s
+        s.draw()
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))        # boards friend 0
+        self.assertLess(s.idle_t, 0.1)
+        self.wait_seat(0)
+        self.ticks(12)
+        self.assertGreater(s.idle_t, 0.3)
+        s.draw()
+        # board the rest and draw through the departure and the fresh round
+        for i in range(2):
+            s.update(DT, m.Inp(any_pressed=True))
+            s.draw()
+            for k in range(8):
+                s.update(DT, m.Inp())
+                if k % 2 == 0:
+                    s.draw()
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 4 == 0:
+                s.draw()
+            if s.state == "board" and s.seats == [None, None, None]:
+                break
+        self.assertEqual(s.state, "board")
+        self.assertEqual(s.stars, 0)
+
+
+# ===========================================================================
+# PICNIC
+# ===========================================================================
+
+
+class PicnicTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(23)
+        self.s = self.picnic
+        px._state["log"].clear()
+
+    def land(self, n=24):
+        for _ in range(n):
+            if not self.s.flyers:
+                return
+            self.s.update(DT, m.Inp())
+        self.fail("snack never landed")
+
+    def feed(self, x, y):
+        self.s.update(DT, m.Inp(px=x, py=y, pressed=True))
+
+    def test_setup_three_friends_and_draw(self):
+        s = self.s
+        self.assertEqual(len(s.friends), 3)
+        kinds = [f["kind"] for f in s.friends]
+        self.assertEqual(len(set(kinds)), 3)
+        for k in kinds:
+            self.assertIn(k, m.SPECIES)
+        self.assertEqual([f["x"] for f in s.friends], list(s.XS))
+        self.assertEqual([f["bites"] for f in s.friends], [0, 0, 0])
+        self.assertFalse(any(f["full"] for f in s.friends))
+        self.assertEqual((s.stars, s.party_t, s.flyers), (0, 0.0, []))
+        s.update(DT, m.Inp())
+        for f in s.friends:
+            self.assertAlmostEqual(f["c"].x, f["x"])
+            self.assertAlmostEqual(f["c"].y, f["y"])
+        s.draw()
+
+    def test_tap_a_friend_feeds_them_a_snack_from_the_basket(self):
+        s = self.s
+        f = s.friends[2]
+        # generous 27px radius: tap below-right of the right-hand friend
+        s.update(DT, m.Inp(px=f["x"] + 18, py=f["y"] + 8, pressed=True))
+        self.assertEqual(len(s.flyers), 1)
+        fl = s.flyers[0]
+        self.assertIs(fl["friend"], f)
+        self.assertEqual(fl["food"], s.FOODS[0])
+        self.assertEqual((fl["x0"], fl["y0"]), (42.0, 146.0))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        self.assertEqual(s.stars, 0)
+        s.draw()                                      # snack mid-air
+        self.land()
+        self.assertEqual(f["bites"], 1)
+        self.assertEqual(s.stars, 1)
+        self.assertGreater(f["munch_t"], 0.0)
+        self.assertGreater(f["c"].happy, 0.0)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_MUNCH), px._state["log"])
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        s.draw()
+        # the same friend still looks hungry: a second snack fills them up
+        self.feed(f["x"], f["y"] - 2)
+        self.assertEqual(s.flyers[0]["food"], s.FOODS[1])
+        self.land()
+        self.assertEqual((f["bites"], s.stars), (2, 2))
+        self.assertTrue(f["full"])
+        self.flush_q()
+        self.assertIn(("play", 3, m.VOICE[f["kind"]]), px._state["log"])
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        self.assertEqual(s.party_t, 0.0)
+        s.draw()
+
+    def test_empty_taps_and_any_key_feed_the_next_hungry_friend(self):
+        s = self.s
+        s.draw()
+        # tapping the sky feeds whoever is hungriest first (friend 0)
+        self.feed(120, 40)
+        self.assertIs(s.flyers[0]["friend"], s.friends[0])
+        # any key does the same: friend 0 gets a second snack while flying
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(len(s.flyers), 2)
+        self.assertIs(s.flyers[1]["friend"], s.friends[0])
+        self.land()
+        f0 = s.friends[0]
+        self.assertEqual((f0["bites"], s.stars, f0["full"]), (2, 2, True))
+        self.assertEqual(s.party_t, 0.0)
+        s.draw()
+        # the next key press feeds friend 1
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIs(s.flyers[0]["friend"], s.friends[1])
+        self.land()
+        self.assertEqual((s.friends[1]["bites"], s.stars), (1, 3))
+        # tapping a full friend only makes them giggle and coo (no snack thrown)
+        px._state["log"].clear()
+        self.feed(f0["x"], f0["y"])
+        self.assertEqual(s.flyers, [])
+        self.assertEqual(s.stars, 3)
+        self.assertGreater(f0["c"].happy, 0.0)
+        self.assertIn(("play", 3, m.VOICE[f0["kind"]]), px._state["log"])
+        s.draw()
+
+    def test_extra_fast_taps_queue_at_most_three_flyers_and_never_overfill(self):
+        s = self.s
+        for _ in range(5):
+            self.feed(120, 40)
+        self.assertEqual(len(s.flyers), 3)
+        self.assertTrue(all(fl["friend"] is s.friends[0] for fl in s.flyers))
+        self.land()
+        f0 = s.friends[0]
+        self.assertEqual(f0["bites"], 3)              # a harmless extra nibble
+        self.assertTrue(f0["full"])
+        self.assertEqual(s.stars, 2)                  # extra bites never score
+        self.assertEqual(s.party_t, 0.0)
+        s.draw()
+        # the other two friends still finish the round as usual
+        for i in (1, 2):
+            for _ in range(2):
+                self.feed(s.friends[i]["x"], s.friends[i]["y"])
+                self.land()
+        self.assertEqual(s.stars, 6)
+        self.assertGreater(s.party_t, 0.0)
+
+    def test_six_bites_start_a_party_then_a_fresh_round(self):
+        s = self.s
+        for i in range(3):
+            f = s.friends[i]
+            for j in range(2):
+                self.feed(f["x"], f["y"])
+                self.land()
+                if i < 2 or j < 1:
+                    self.assertEqual(s.party_t, 0.0)
+        self.assertEqual(s.stars, 6)
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertTrue(all(fr["full"] for fr in s.friends))
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.assertTrue(all(fr["c"].happy > 0.0 for fr in s.friends))
+        self.assertEqual(s.flyers, [])
+        self.flush_q()
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        # during the party taps only burst sparkles and play notes
+        px._state["log"].clear()
+        s.update(DT, m.Inp(px=100, py=100, pressed=True))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 6), px._state["log"])
+        self.assertEqual(s.stars, 6)
+        self.assertLess(s.party_t, s.PARTY_LEN)
+        self.assertEqual(s.flyers, [])
+        s.draw()
+        # let the party finish: fresh hungry friends arrive
+        for k in range(int(s.PARTY_LEN / DT) + 6):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.stars, s.note_i, s.food_i), (0, 0, 0))
+        self.assertTrue(all(fr["bites"] == 0 and not fr["full"] for fr in s.friends))
+        self.assertEqual(len(set(fr["kind"] for fr in s.friends)), 3)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        # and the next round can be fed straight away
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(len(s.flyers), 1)
+        self.land()
+        self.assertEqual(s.stars, 1)
+        self.assertEqual(s.friends[0]["bites"], 1)
+        self.assertEqual(s.party_t, 0.0)
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        s.draw()
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        self.feed(s.friends[0]["x"], s.friends[0]["y"])
+        self.assertLess(s.idle_t, 0.1)
+        s.draw()
+        self.land()
+        self.assertEqual(s.stars, 1)
+        s.draw()
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+
+
+# ===========================================================================
+# SNOWMAN
+# ===========================================================================
+
+
+class SnowmanTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(24)
+        self.s = self.snowman
+        px._state["log"].clear()
+
+    def press(self):
+        self.s.update(DT, m.Inp(px=120, py=90, pressed=True))
+
+    def ticks(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def test_setup_starts_with_just_the_base_snowball(self):
+        s = self.s
+        self.assertEqual((s.stage, s.stars, s.party_t, s.note_i), (0, 0, 0.0, 0))
+        self.assertEqual(s.BALLS, ((120.0, 131.0, 23.0), (120.0, 102.0, 17.5),
+                                   (120.0, 74.0, 13.5)))
+        self.assertEqual(len(s.flakes), 28)
+        s.update(DT, m.Inp())
+        s.draw()
+
+    def test_taps_build_the_snowman_step_by_step_then_party(self):
+        s = self.s
+        self.press()
+        self.assertEqual((s.stage, s.stars), (1, 1))
+        self.assertEqual(s.new_t, s.DROP_TIME)
+        self.assertLess(s._drop_offset(), 0.0)
+        self.assertLess(s._drop_offset(), -5.0)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_BOING), px._state["log"])
+        self.assertTrue(any(p.kind == "star" for p in s.particles))
+        s.draw()
+        self.ticks(10)
+        self.assertEqual(s.new_t, 0.0)
+        self.assertEqual(s._drop_offset(), 0.0)
+        s.draw()
+        # any key adds the head and face
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual((s.stage, s.stars), (2, 2))
+        self.assertEqual(s.new_t, s.DROP_TIME)
+        self.assertLess(s._drop_offset(), 0.0)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 1), px._state["log"])
+        self.assertIn(("play", 3, m.SND_BOING), px._state["log"])
+        s.draw()
+        self.ticks(10)
+        # holding a key does not add the hat; a fresh press does (party!)
+        for _ in range(15):
+            s.update(DT, m.Inp(held=True))
+        self.assertEqual(s.stage, 2)
+        self.assertEqual(s.party_t, 0.0)
+        px._state["log"].clear()
+        self.press()
+        self.assertEqual((s.stage, s.stars), (3, 3))
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertEqual(s.new_t, s.DROP_TIME)
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIsNone(self.app.wipe)
+        self.assertEqual(self.app.scene_index, 24)
+        self.flush_q()
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        self.ticks(10)
+        s.draw()
+
+    def test_party_taps_only_celebrate_then_reset_to_a_fresh_snowman(self):
+        s = self.s
+        for _ in range(3):
+            self.press()
+            self.ticks(10)
+        self.assertEqual((s.stage, s.stars), (3, 3))
+        self.assertGreater(s.party_t, 0.0)
+        px._state["log"].clear()
+        s.update(DT, m.Inp(px=80, py=70, pressed=True))
+        self.assertEqual((s.stage, s.stars), (3, 3))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        self.assertTrue(any(p.kind == "star" for p in s.particles))
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 2), px._state["log"])
+        self.assertEqual((s.stage, s.stars), (3, 3))
+        s.draw()
+        for k in range(int(s.PARTY_LEN / DT) + 6):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.stage, s.stars, s.note_i), (0, 0, 0))
+        self.assertEqual(s.new_t, 0.3)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        self.assertTrue(s.particles)
+        s.draw()
+        # the fresh snowman can be built again from the very first note
+        px._state["log"].clear()
+        self.ticks(10)
+        self.press()
+        self.assertEqual((s.stage, s.stars), (1, 1))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_BOING), px._state["log"])
+        s.draw()
+
+    def test_idle_hint_and_draw_smoke_at_every_stage(self):
+        s = self.s
+        for stage in (0, 1, 2):
+            s.stage = stage
+            s.idle_t = 0.0
+            for k in range(int((s.HINT_DELAY + 0.2) / DT)):
+                s.update(DT, m.Inp())
+                if k % 25 == 0:
+                    s.draw()
+            self.assertGreater(s.idle_t, s.HINT_DELAY)
+            s.draw()
+        s.stage = 0
+        s.idle_t = 0.0
+        self.press()
+        self.assertLess(s.idle_t, 0.1)
+        self.assertEqual(s.stage, 1)
+        for k in range(20):
+            s.update(DT, m.Inp())
+            s.draw()
+        # snow keeps falling as time passes and the scene still draws fine
+        self.app.time += 1.0
+        s.draw()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

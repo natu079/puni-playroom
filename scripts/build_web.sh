@@ -68,7 +68,7 @@ cat > "$DIST/index.html" <<'HTML'
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>PUNI PLAYROOM | ぷにぷに あそびば</title>
-  <meta name="description" content="2〜3歳から楽しめる、さわって遊ぶやさしいゲーム集。ぷにぷに・ふうせん・おえかき・あわあわ・つみき・がっき・いないいないばあ・ぬりえ・もぐら・まとあて・さかな・ドライブ・かたち・おはな・ころころ・ぷちぷち・おどろう・すべりだい・どこだ？の19のあそび。失敗も時間制限もありません。">
+  <meta name="description" content="2〜3歳から楽しめる、さわって遊ぶやさしいゲーム集。ぷにぷに・ふうせん・おえかき・あわあわ・つみき・がっき・いないいないばあ・ぬりえ・もぐら・まとあて・さかな・ドライブ・かたち・おはな・ころころ・ぷちぷち・おどろう・すべりだい・どこだ？・はなび・ブランコ・でんしゃ・ごはん・ゆきだるまの24のあそび。失敗も時間制限もありません。">
   <meta name="theme-color" content="#202224">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
