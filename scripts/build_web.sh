@@ -12,7 +12,9 @@
 #     portrait, and home-screen (standalone) meta tags,
 #   * adds a friendly loading screen (with a parent-friendly retry message),
 #   * writes dist/sw.js: a service worker that keeps the game and the Pyxel /
-#     Pyodide runtime in the browser cache so it starts offline after one visit.
+#     Pyodide runtime in the browser cache so it starts offline after one visit,
+#   * generates Puni home-screen icons (apple-touch-icon / 192 / 512 / maskable),
+#     favicons and manifest.json with scripts/make_icons.py (stdlib only).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -71,12 +73,16 @@ cat > "$DIST/index.html" <<'HTML'
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>PUNI PLAYROOM | ぷにぷに あそびば</title>
-  <meta name="description" content="2〜3歳から楽しめる、さわって遊ぶやさしいゲーム集。ぷにぷに・ふうせん・おえかき・あわあわ・つみき・がっき・いないいないばあ・ぬりえ・もぐら・まとあて・さかな・ドライブ・かたち・おはな・ころころ・ぷちぷち・おどろう・すべりだい・どこだ？・はなび・ブランコ・でんしゃ・ごはん・ゆきだるま・かず・すうじ・いろ・もじ・ピンボール・うけとめ・アイス・ピザ・ボーリング・ドミノ・ぴょん・たまご・はみがき・つり・おほしさま・にじ・ロケット・ロボット・ぴあの・まほう・いるか・とらんぽりん・ほっとけーき・とけいの48のあそび。シャッフルボタンでつぎのあそびへ。失敗も時間制限もありません。">
+  <meta name="description" content="2〜3歳から楽しめる、さわって遊ぶやさしいゲーム集。ぷにぷに・ふうせん・おえかき・あわあわ・つみき・がっき・いないいないばあ・ぬりえ・もぐら・まとあて・さかな・ドライブ・かたち・おはな・ころころ・ぷちぷち・おどろう・すべりだい・どこだ？・はなび・ブランコ・でんしゃ・ごはん・ゆきだるま・かず・すうじ・いろ・もじ・ピンボール・うけとめ・アイス・ピザ・ボーリング・ドミノ・ぴょん・たまご・はみがき・つり・おほしさま・にじ・ロケット・ロボット・ぴあの・まほう・いるか・とらんぽりん・ほっとけーき・とけい・カーリング・バスケ・たいほう・わなげの52のあそび。シャッフルボタンでつぎのあそびへ。失敗も時間制限もありません。">
   <meta name="theme-color" content="#202224">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="PUNI PLAYROOM">
+  <meta name="apple-mobile-web-app-title" content="ぷにぷに">
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.json">
   <style>
     html, body {
       margin: 0;
@@ -494,6 +500,9 @@ cat >> "$DIST/index.html" <<'HTML'
 HTML
 touch "$DIST/.nojekyll"
 
+# ---- home-screen icons, favicons and manifest.json (stdlib-only generator) ----
+"$PYTHON" "$ROOT/scripts/make_icons.py" "$DIST" >/dev/null
+
 # ---- 5. offline service worker (cache name changes with every build) ----------
 VER="$( (cat "$DIST/index.html"; cat "$ROOT/main.py") | sha256sum | cut -c1-12 )"
 sed "s/__PP_VER__/${VER}/" > "$DIST/sw.js" <<'SW'
@@ -502,11 +511,17 @@ sed "s/__PP_VER__/${VER}/" > "$DIST/sw.js" <<'SW'
 const VER = "__PP_VER__";
 const CACHE = "puni-playroom-" + VER;
 const SHELL = new URL("./index.html", self.registration.scope).href;
+const EXTRA = ["./manifest.json", "./apple-touch-icon.png", "./icon-192.png",
+               "./icon-512.png", "./icon-maskable-512.png",
+               "./favicon-32.png", "./favicon-16.png"];
 
 self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(CACHE).then(function (cache) {
-      return cache.addAll([SHELL]).catch(function () { return null; });
+      var extra = EXTRA.map(function (p) {
+        return new URL(p, self.registration.scope).href;
+      });
+      return cache.addAll([SHELL].concat(extra)).catch(function () { return null; });
     }).then(function () { return self.skipWaiting(); })
   );
 });
@@ -592,6 +607,6 @@ self.addEventListener("message", function (event) {
 });
 SW
 
-echo "Built $DIST/index.html ($(wc -c < "$DIST/index.html" | tr -d ' ') bytes) + sw.js ($(wc -c < "$DIST/sw.js" | tr -d ' ') bytes)"
+echo "Built $DIST/index.html ($(wc -c < "$DIST/index.html" | tr -d ' ') bytes) + sw.js ($(wc -c < "$DIST/sw.js" | tr -d ' ') bytes) + icons & manifest.json"
 echo "Play locally:  cd \"$ROOT\" && python3 -m http.server 8000 --directory dist"
 echo "Then open:    http://localhost:8000/"

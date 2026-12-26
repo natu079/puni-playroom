@@ -1,7 +1,7 @@
 """PUNI PLAYROOM - a gentle mini-game collection for little kids, made with Pyxel.
 
-Forty-eight no-fail activities starring the PUNI PUNI friends, on a
-swipeable 2x2 deck of big picture cards (twelve pages of four).  A little
+Fifty-two no-fail activities starring the PUNI PUNI friends, on a
+swipeable 2x2 deck of big picture cards (thirteen pages of four).  A little
 shuffle button next to the house button jumps straight to another random
 game (never one of the last few, and changing the tune when it can), a
 small speaker button on the menu turns the sound off and on, and every
@@ -54,6 +54,10 @@ scene has its own background tune (four looping tracks):
   * TRAMPOLINE - bounce Puni higher and higher
   * PANCAKE  - flip pancakes onto a growing stack
   * CUCKOO   - a cuckoo clock pops out its little bird
+  * CURLING  - slide curling stones into the house rings
+  * BASKET   - shoot soft basketballs through a swaying toy hoop
+  * CANNON   - fire a cannonball at a block pyramid and scatter it
+  * RING     - toss colourful rings onto three festival bottles
 
 Every activity works with a finger / mouse, and also with any key or pad
 button, so a 2-year-old cannot really get it wrong. Nothing to read, no
@@ -137,10 +141,13 @@ SND_SPLASH = 44
 SND_ROLL = 45
 SND_CUCKOO = 46
 SND_BEEP = 47
+SND_SWISH = 52
 BGM_LEAD, BGM_BASS = 30, 31
 BGM2_LEAD, BGM2_BASS = 38, 39
 BGM3_LEAD, BGM3_BASS = 40, 41
 BGM4_LEAD, BGM4_BASS = 42, 43
+BGM5_LEAD, BGM5_BASS = 48, 49
+BGM6_LEAD, BGM6_BASS = 50, 51
 
 SPECIES = ("puni", "kero", "piyo", "usa", "kuma", "pen")
 ANCHORS = (
@@ -1570,6 +1577,8 @@ class WashActivity(Activity):
         (BROWN, MAROON), (MAROON, BROWN), (TEAL, NAVY),
         (PURPLE, MAROON), (BROWN, NAVY), (BLUE, NAVY),
     )
+
+    bgm = 4
 
     def setup(self):
         self.bx, self.by = 120.0, 112.0
@@ -4318,6 +4327,8 @@ class GardenActivity(Activity):
     PARTY_LEN = 2.3
     HINT_DELAY = 2.2
 
+    bgm = 4
+
     def setup(self):
         self.clouds = DEFAULT_CLOUDS
         self.flowers = []
@@ -5599,6 +5610,8 @@ class DokoActivity(Activity):
     PARTY_LEN = 2.1
     HINT_DELAY = 2.6
     TARGET_C = (186.0, 24.0)
+
+    bgm = 5
 
     def setup(self):
         self.clouds = DEFAULT_CLOUDS
@@ -8209,7 +8222,7 @@ class PinballActivity(Activity):
 class CatchActivity(Activity):
     """Catch the falling fruit in a wiggly basket."""
 
-    bgm = 1
+    bgm = 4
     STARS_NEEDED = 6
     PARTY_LEN = 2.2
     HINT_DELAY = 2.0
@@ -8745,7 +8758,7 @@ class PizzaActivity(Activity):
 class BowlingActivity(Activity):
     """Tap to roll the ball down the little lane and knock the pins over."""
 
-    bgm = 3
+    bgm = 5
     STARS_NEEDED = 5
     PARTY_LEN = 2.2
     HINT_DELAY = 2.2
@@ -8903,6 +8916,9 @@ class BowlingActivity(Activity):
 
     def draw(self):
         t = self.app.time
+        # clear the whole frame first (knocked pins must not leave trails on
+        # the carpet beside the lane)
+        pyxel.rect(0, 0, WIDTH, HEIGHT, CREAM)
         # bowling hall wall with soft lights
         pyxel.rect(0, 0, WIDTH, 84, NAVY)
         for k in range(7):
@@ -11764,6 +11780,847 @@ class CuckooActivity(Activity):
         pyxel.pset(x, y - 9, YELLOW)
 
 
+class CurlingActivity(Activity):
+    """Slide curling stones across the ice and into the house rings."""
+
+    bgm = 5
+    STARS_NEEDED = 5
+    PARTY_LEN = 2.0
+    HINT_DELAY = 2.0
+    SLIDE_TIME = 0.9
+    HOUSE = (120.0, 76.0)
+    HOUSE_R = 32.0
+    START_Y = 150.0
+    STONE_COLS = (CRIMSON, YELLOW, CRIMSON, YELLOW, CRIMSON)
+
+    def setup(self):
+        self.ice = []
+        for _ in range(16):
+            self.ice.append((self.rng.uniform(20.0, 220.0), self.rng.uniform(36.0, 170.0),
+                             self.rng.uniform(0.0, math.tau)))
+        self._new_round()
+
+    def _new_round(self):
+        self.stars = 0
+        self.note_i = 0
+        self.party_t = 0.0
+        self.stones = []
+        self.sliding = None
+        self.idle_t = 0.0
+
+    def enter(self):
+        self.idle_t = 0.0
+
+    def _release(self):
+        if self.sliding is not None or self.party_t > 0.0 or len(self.stones) >= self.STARS_NEEDED:
+            return
+        ang = self.rng.uniform(0.0, math.tau)
+        rad = self.rng.uniform(5.0, 24.0)
+        tx = self.HOUSE[0] + math.cos(ang) * rad
+        ty = self.HOUSE[1] + math.sin(ang) * rad
+        sx = 120.0 + self.rng.uniform(-36.0, 36.0)
+        self.sliding = {"t": 0.0, "sx": sx, "sy": self.START_Y, "x": sx, "y": self.START_Y,
+                        "tx": tx, "ty": ty, "curl": self.rng.uniform(-13.0, 13.0),
+                        "col": self.STONE_COLS[len(self.stones) % len(self.STONE_COLS)]}
+        self.idle_t = 0.0
+        self.play(3, SND_SWOOSH)
+        self._ring(sx, self.START_Y, 5.0, 26.0, WHITE, 0.26)
+
+    def _land(self, sl):
+        stone = {"x": sl["tx"], "y": sl["ty"], "col": sl["col"], "spin": 0.35}
+        # gently nudge any stones that are already in the house
+        for other in self.stones:
+            dx, dy = other["x"] - stone["x"], other["y"] - stone["y"]
+            d = math.hypot(dx, dy)
+            if d < 21.0:
+                if d < 0.01:
+                    dx, dy, d = 0.0, -1.0, 1.0
+                push = 21.0 - d
+                other["x"] = clamp(other["x"] + dx / d * push, 18.0, 222.0)
+                other["y"] = clamp(other["y"] + dy / d * push, 34.0, 138.0)
+        self.stones.append(stone)
+        self.sliding = None
+        self.stars = min(self.STARS_NEEDED, self.stars + 1)
+        self.note_i = self.stars
+        self.idle_t = 0.0
+        self.play(2, SND_NOTE_BASE + ((self.stars - 1) % 8))
+        self.play(3, SND_TOK)
+        self._ring(stone["x"], stone["y"], 8.0, 34.0, WHITE, 0.3)
+        self._burst_all(stone["x"], stone["y"], n=7, speed=46.0,
+                        colors=(stone["col"], WHITE, SLATE, YELLOW))
+        self._hearts(stone["x"], stone["y"] - 20.0, n=1)
+        if self.stars >= self.STARS_NEEDED:
+            self._start_party()
+
+    def _start_party(self):
+        self.party_t = self.PARTY_LEN
+        self.stars = self.STARS_NEEDED
+        self._confetti(36)
+        self._hearts(self.HOUSE[0], self.HOUSE[1] - 30.0, n=4)
+        self._ring(self.HOUSE[0], self.HOUSE[1], 12.0, 92.0, YELLOW, 0.5)
+        self.queue(0.05, 3, SND_CLEAN)
+        self.queue(0.32, 3, SND_FANFARE)
+
+    def update(self, dt, inp):
+        for st in self.stones:
+            if st["spin"] > 0.0:
+                st["spin"] = max(0.0, st["spin"] - dt)
+        if self.party_t > 0.0:
+            self.party_t = max(0.0, self.party_t - dt)
+            self.idle_t = 0.0
+            if inp.pressed:
+                self._ring(inp.px, inp.py, 4.0, 24.0, WHITE, 0.28)
+                self._burst_all(inp.px, inp.py, n=6, speed=48.0)
+                self.play(3, SND_POP)
+            elif inp.any_pressed:
+                self._burst_all(120.0 + self.rng.uniform(-50.0, 50.0),
+                                96.0 + self.rng.uniform(-30.0, 24.0), n=6, speed=48.0)
+                self.play(2, SND_NOTE_BASE + (self.note_i % 8))
+                self.note_i += 1
+            if self.party_t == 0.0:
+                self._new_round()
+                self.play(3, SND_POP)
+                self._ring(self.HOUSE[0], self.HOUSE[1], 8.0, 46.0, WHITE, 0.3)
+            self._update_particles(dt)
+            return
+        if self.sliding is not None:
+            sl = self.sliding
+            sl["t"] += dt
+            u = min(1.0, sl["t"] / self.SLIDE_TIME)
+            e = 1.0 - (1.0 - u) ** 2
+            sl["x"] = lerp(sl["sx"], sl["tx"], e) + math.sin(math.pi * e) * sl["curl"]
+            sl["y"] = lerp(sl["sy"], sl["ty"], e)
+            if inp.pressed or inp.any_pressed:
+                # sweeping!  a tiny push forward and a puff of ice crystals
+                sl["t"] = min(sl["t"] + 0.04, self.SLIDE_TIME)
+                self.idle_t = 0.0
+                for _ in range(3):
+                    self._emit("star", sl["x"] + self.rng.uniform(-10.0, 10.0),
+                               sl["y"] + self.rng.uniform(0.0, 8.0),
+                               vx=self.rng.uniform(-18.0, 18.0), vy=self.rng.uniform(-22.0, -4.0),
+                               life=0.28, color=self.rng.choice((WHITE, SLATE)), size=1)
+                self._ring(sl["x"], sl["y"], 3.0, 16.0, WHITE, 0.2)
+            if self.frame % 3 == 0:
+                self._emit("star", sl["x"] + self.rng.uniform(-6.0, 6.0),
+                           sl["y"] + 7.0, vx=0.0, vy=self.rng.uniform(4.0, 14.0),
+                           life=0.3, color=self.rng.choice((WHITE, LGRAY)), size=1)
+            if sl["t"] >= self.SLIDE_TIME:
+                sl["t"] = self.SLIDE_TIME
+                sl["x"], sl["y"] = sl["tx"], sl["ty"]
+                self._land(sl)
+        elif inp.pressed or inp.any_pressed:
+            self._release()
+        if inp.pressed or inp.held or inp.any_pressed:
+            self.idle_t = 0.0
+        else:
+            self.idle_t += dt
+        self._update_particles(dt)
+
+    def _draw_stone(self, x, y, col, spin=0.0):
+        xi, yi = int(round(x)), int(round(y))
+        pyxel.elli(xi - 10, yi + 7, 20, 5, NAVY)
+        pyxel.circ(xi, yi + 1, 10, NAVY)
+        pyxel.circ(xi, yi + 1, 9, LGRAY)
+        pyxel.circ(xi, yi + 1, 6, col)
+        pyxel.circ(xi - 2, yi - 2, 2, WHITE)
+        # handle on top
+        pyxel.rect(xi - 3, yi - 12, 6, 8, NAVY)
+        pyxel.rect(xi - 2, yi - 11, 4, 6, col)
+        pyxel.circ(xi, yi - 13, 3, NAVY)
+        pyxel.circ(xi, yi - 13, 2, col)
+        if spin > 0.0:
+            sparkle(xi + 8, yi - 6, WHITE, 1)
+
+    def draw(self):
+        t = self.app.time
+        # the ice rink
+        pyxel.rect(0, 0, WIDTH, HEIGHT, SLATE)
+        for ix, iy, ph in self.ice:
+            x = ix + math.sin(t * 0.7 + ph) * 4.0
+            if math.sin(t * 1.6 + ph) > 0.2:
+                pyxel.line(int(x), int(iy), int(x) + 4, int(iy), WHITE)
+            else:
+                pyxel.pset(int(x), int(iy), LGRAY)
+        pyxel.rect(0, 0, WIDTH, 5, WHITE)
+        pyxel.line(14, 30, 14, 172, WHITE)
+        pyxel.line(225, 30, 225, 172, WHITE)
+        pyxel.rect(16, 116, 208, 2, CRIMSON)
+        pyxel.line(120, 32, 120, 42, WHITE)
+        pyxel.line(120, 110, 120, 132, WHITE)
+        pyxel.line(70, 76, 84, 76, WHITE)
+        pyxel.line(156, 76, 170, 76, WHITE)
+        # the house (target rings)
+        hx, hy = int(self.HOUSE[0]), int(self.HOUSE[1])
+        pyxel.circ(hx, hy, 33, WHITE)
+        pyxel.circ(hx, hy, 32, NAVY)
+        pyxel.circ(hx, hy, 31, SLATE)
+        pyxel.circ(hx, hy, 25, WHITE)
+        pyxel.circ(hx, hy, 18, CRIMSON)
+        pyxel.circ(hx, hy, 11, WHITE)
+        pyxel.circ(hx, hy, 5, SLATE)
+        # snow banks in the corners
+        pyxel.elli(-22, 164, 100, 26, WHITE)
+        pyxel.elli(162, 166, 100, 24, WHITE)
+        pyxel.elli(-10, 172, 70, 14, LGRAY)
+        pyxel.elli(180, 172, 70, 12, LGRAY)
+        for sx in (16, 30, 206, 222):
+            sparkle(sx, 174, WHITE, 1)
+        # stones resting in the house
+        for st in sorted(self.stones, key=lambda q: q["y"]):
+            self._draw_stone(st["x"], st["y"], st["col"], st["spin"])
+        if self.sliding is not None:
+            self._draw_stone(self.sliding["x"], self.sliding["y"], self.sliding["col"])
+        self._draw_particles()
+        if (self.idle_t > self.HINT_DELAY and self.party_t <= 0.0
+                and self.sliding is None and self.stars < self.STARS_NEEDED):
+            self.draw_hand_hint(154.0, 144.0, t)
+        draw_star_row(120.0, 14.0, self.STARS_NEEDED, self.stars, empty_col=NAVY, gap=12)
+
+
+class BasketActivity(Activity):
+    """Shoot soft basketballs through a swaying toy hoop."""
+
+    bgm = 4
+    STARS_NEEDED = 5
+    PARTY_LEN = 2.0
+    HINT_DELAY = 2.0
+    FLY_TIME = 0.66
+    HOOP_Y = 96.0
+    HOOP_BASE_X = 150.0
+    HOOP_SWAY = 20.0
+    SHOOT_X, SHOOT_Y = 62.0, 134.0
+
+    def setup(self):
+        self.clouds = DEFAULT_CLOUDS
+        self.puni = Creature(self, "puni", 40.0, 150.0, 15, 0.4)
+        self.puni.move_t = 1e9
+        self.puni.note_t = 1e9
+        self.creatures = [self.puni]
+        self._new_round()
+
+    def _new_round(self):
+        self.stars = 0
+        self.note_i = 0
+        self.party_t = 0.0
+        self.state = "ready"
+        self.fly = None
+        self.want_party = False
+        self.net_t = 0.0
+        self.idle_t = 0.0
+
+    def enter(self):
+        self.idle_t = 0.0
+
+    def _hoop_x(self, at_time):
+        return self.HOOP_BASE_X + math.sin(at_time * 1.15) * self.HOOP_SWAY
+
+    def _shoot(self):
+        if self.state != "ready" or self.party_t > 0.0:
+            return
+        self.state = "fly"
+        tx = self._hoop_x(self.app.time + self.FLY_TIME)
+        self.fly = {"t": 0.0, "tx": tx, "scored": False,
+                    "x": self.SHOOT_X, "y": self.SHOOT_Y}
+        self.idle_t = 0.0
+        self.play(3, SND_SWOOSH)
+        self._ring(self.SHOOT_X, self.SHOOT_Y, 4.0, 20.0, WHITE, 0.22)
+
+    def _ball_xy(self, f):
+        u = clamp(f["t"] / self.FLY_TIME, 0.0, 1.0)
+        x = lerp(self.SHOOT_X, f["tx"], u)
+        v = 1.0 - u
+        y = v * v * self.SHOOT_Y + 2.0 * u * v * 14.0 + u * u * 130.0
+        return x, y
+
+    def _start_party(self):
+        self.party_t = self.PARTY_LEN
+        self.stars = self.STARS_NEEDED
+        hx = self._hoop_x(self.app.time)
+        self._confetti(36)
+        self._hearts(hx, 78.0, n=4)
+        self._ring(hx, self.HOOP_Y, 12.0, 88.0, YELLOW, 0.5)
+        self.queue(0.05, 3, SND_CLEAN)
+        self.queue(0.32, 3, SND_FANFARE)
+        self.puni.happy = 2.2
+        if self.puni.z <= 0.3:
+            self.puni.vz = 80.0
+
+    def update(self, dt, inp):
+        self.puni.update(dt)
+        self.puni.x, self.puni.y = 40.0, 150.0
+        self.puni.tx, self.puni.ty = 40.0, 150.0
+        if self.net_t > 0.0:
+            self.net_t = max(0.0, self.net_t - dt)
+        if self.party_t > 0.0:
+            self.party_t = max(0.0, self.party_t - dt)
+            self.idle_t = 0.0
+            if inp.pressed:
+                self._ring(inp.px, inp.py, 4.0, 24.0, WHITE, 0.28)
+                self._burst_all(inp.px, inp.py, n=6, speed=48.0)
+                self.play(3, SND_POP)
+            elif inp.any_pressed:
+                self._burst_all(120.0 + self.rng.uniform(-50.0, 50.0),
+                                102.0 + self.rng.uniform(-26.0, 20.0), n=6, speed=48.0)
+                self.play(2, SND_NOTE_BASE + (self.note_i % 8))
+                self.note_i += 1
+            if self.puni.z <= 0.05 and self.frame % 16 == 0:
+                self.puni.vz = 80.0
+            if self.party_t == 0.0:
+                self._new_round()
+                self.play(3, SND_POP)
+                self._ring(self._hoop_x(self.app.time), self.HOOP_Y, 8.0, 46.0, WHITE, 0.3)
+                self.puni.happy = 0.0
+            self._update_particles(dt)
+            return
+        if self.state == "fly":
+            f = self.fly
+            f["t"] += dt
+            f["x"], f["y"] = self._ball_xy(f)
+            u = f["t"] / self.FLY_TIME
+            if not f["scored"] and u >= 0.82:
+                f["scored"] = True
+                self.stars = min(self.STARS_NEEDED, self.stars + 1)
+                self.note_i = self.stars
+                self.net_t = 0.4
+                tx = f["tx"]
+                self.play(2, SND_NOTE_BASE + ((self.stars - 1) % 8))
+                self.play(3, SND_SWISH)
+                self._ring(tx, self.HOOP_Y + 2.0, 8.0, 30.0, WHITE, 0.28)
+                self._burst_all(tx, self.HOOP_Y, n=7, speed=50.0,
+                                colors=(CRIMSON, YELLOW, WHITE, MINT))
+                self._hearts(tx, self.HOOP_Y - 18.0, n=1)
+                if self.stars >= self.STARS_NEEDED:
+                    self.want_party = True
+            elif inp.pressed or inp.any_pressed:
+                self._ring(inp.px, inp.py, 3.0, 14.0, WHITE, 0.2)
+                self.idle_t = 0.0
+            if u >= 1.0:
+                self.state = "ready"
+                self.fly = None
+                if self.want_party:
+                    self.want_party = False
+                    self._start_party()
+        elif inp.pressed or inp.any_pressed:
+            self._shoot()
+        if inp.pressed or inp.held or inp.any_pressed:
+            self.idle_t = 0.0
+        else:
+            self.idle_t += dt
+        self._update_particles(dt)
+
+    def _draw_ball(self, x, y):
+        xi, yi = int(round(x)), int(round(y))
+        pyxel.circ(xi, yi, 8, NAVY)
+        pyxel.circ(xi, yi, 7, BROWN)
+        pyxel.line(xi - 6, yi, xi + 6, yi, MAROON)
+        pyxel.line(xi, yi - 6, xi, yi + 6, MAROON)
+        pyxel.line(xi - 4, yi - 4, xi - 2, yi - 6, MAROON)
+        pyxel.pset(xi - 3, yi - 3, CREAM)
+        pyxel.pset(xi + 3, yi + 3, CREAM)
+
+    def draw(self):
+        t = self.app.time
+        draw_day_bg(t, self.clouds, FLOWERS, TUFTS)
+        # wooden court floor
+        pyxel.rect(0, 146, WIDTH, 34, BROWN)
+        pyxel.rect(0, 146, WIDTH, 3, MAROON)
+        for wx in range(0, WIDTH, 24):
+            pyxel.line(wx, 150, wx + 7, 180, MAROON)
+        pyxel.line(0, 162, WIDTH, 162, CREAM)
+        pyxel.elli(16, 152, 48, 20, CREAM)
+        pyxel.elli(20, 154, 40, 16, BROWN)
+        # toy hoop on its little wheeled stand
+        hx = int(round(self._hoop_x(t)))
+        pyxel.elli(hx + 2, 160, 36, 7, TEAL)
+        # Puni throwing
+        pyxel.elli(24, 160, 32, 6, MAROON)
+        self.puni.draw(MAROON, shadow=False)
+        # stand, backboard and rim
+        pyxel.rect(hx + 20, 94, 5, 58, NAVY)
+        pyxel.rect(hx + 21, 94, 3, 58, LGRAY)
+        pyxel.rect(hx + 8, 151, 30, 9, NAVY)
+        pyxel.rect(hx + 10, 152, 26, 6, CRIMSON)
+        pyxel.circ(hx + 13, 162, 5, NAVY)
+        pyxel.circ(hx + 13, 162, 2, LGRAY)
+        pyxel.circ(hx + 33, 162, 5, NAVY)
+        pyxel.circ(hx + 33, 162, 2, LGRAY)
+        pyxel.rect(hx + 10, 62, 9, 40, NAVY)
+        pyxel.rect(hx + 11, 64, 6, 36, WHITE)
+        pyxel.rect(hx + 12, 78, 4, 12, CRIMSON)
+        # net
+        wob = math.sin(t * 34.0) * 2.6 if self.net_t > 0.0 else 0.0
+        for k in (-10, -5, 0, 5, 10):
+            bx = hx + k * 0.62 + (wob if k > 0 else wob * 0.6 if k == 0 else -wob * 0.4)
+            pyxel.line(hx + k, int(self.HOOP_Y) + 2, int(round(bx)), int(self.HOOP_Y) + 15, WHITE)
+        pyxel.line(hx - 7, int(self.HOOP_Y) + 8, hx + 7, int(self.HOOP_Y) + 8, LGRAY)
+        pyxel.line(hx - 5, int(self.HOOP_Y) + 12, hx + 5, int(self.HOOP_Y) + 12, LGRAY)
+        pyxel.elli(hx - 15, int(self.HOOP_Y) - 3, 30, 7, NAVY)
+        pyxel.elli(hx - 14, int(self.HOOP_Y) - 2, 28, 5, CRIMSON)
+        pyxel.elli(hx - 11, int(self.HOOP_Y) - 2, 9, 2, PINK)
+        # the ball
+        if self.state == "fly" and self.fly is not None:
+            self._draw_ball(self.fly["x"], self.fly["y"])
+        else:
+            bob = math.sin(t * 3.2) * 1.5
+            self._draw_ball(self.SHOOT_X, self.SHOOT_Y + bob)
+        self._draw_particles()
+        if (self.idle_t > self.HINT_DELAY and self.party_t <= 0.0
+                and self.state == "ready"):
+            self.draw_hand_hint(98.0, 116.0, t)
+        draw_star_row(120.0, 14.0, self.STARS_NEEDED, self.stars, empty_col=NAVY, gap=12)
+
+
+class CannonActivity(Activity):
+    """Fire a bouncy cannonball at a block pyramid and watch it scatter."""
+
+    bgm = 5
+    STARS_NEEDED = 5
+    PARTY_LEN = 2.0
+    HINT_DELAY = 2.0
+    FLY_TIME = 0.42
+    SMASH_TIME = 0.85
+    MUZZLE = (68.0, 126.0)
+    TARGET = (178.0, 128.0)
+    TOWER = (
+        (162.0, 144.0, CRIMSON), (180.0, 144.0, YELLOW), (198.0, 144.0, MINT),
+        (171.0, 129.0, BROWN), (189.0, 129.0, SLATE),
+        (180.0, 114.0, PURPLE),
+    )
+
+    def setup(self):
+        self.clouds = DEFAULT_CLOUDS
+        self.daisies = []
+        for _ in range(7):
+            left = self.rng.random() < 0.5
+            x = self.rng.uniform(6.0, 22.0) if left else self.rng.uniform(218.0, 234.0)
+            self.daisies.append((x, self.rng.uniform(124.0, 174.0),
+                                 self.rng.choice((WHITE, YELLOW, PINK))))
+        self._new_round()
+
+    def _new_round(self):
+        self.stars = 0
+        self.note_i = 0
+        self.party_t = 0.0
+        self.state = "ready"
+        self.ball = None
+        self.smash_t = 0.0
+        self.blocks = []
+        self._build_blocks()
+        self.idle_t = 0.0
+
+    def _build_blocks(self):
+        self.blocks = []
+        for hx, hy, col in self.TOWER:
+            self.blocks.append({"hx": hx, "hy": hy, "x": float(hx), "y": float(hy),
+                                "vx": 0.0, "vy": 0.0, "col": col, "rest": True})
+
+    def enter(self):
+        self.idle_t = 0.0
+
+    def _fire(self):
+        if self.state != "ready" or self.party_t > 0.0:
+            return
+        self.state = "fire"
+        self.ball = {"t": 0.0, "x": self.MUZZLE[0], "y": self.MUZZLE[1]}
+        self.idle_t = 0.0
+        self.play(3, SND_BOOM)
+        self._ring(self.MUZZLE[0], self.MUZZLE[1], 6.0, 32.0, WHITE, 0.26)
+        self._burst_all(self.MUZZLE[0], self.MUZZLE[1], n=8, speed=60.0,
+                        colors=(WHITE, LGRAY, YELLOW, BROWN))
+        for _ in range(5):
+            self._emit("bubble", self.MUZZLE[0] + self.rng.uniform(-4.0, 8.0),
+                       self.MUZZLE[1] - self.rng.uniform(-2.0, 6.0),
+                       vy=-self.rng.uniform(10.0, 26.0), life=0.6,
+                       color=self.rng.choice((WHITE, LGRAY)),
+                       size=self.rng.choice((4, 5, 6)),
+                       phase=self.rng.uniform(0.0, math.tau),
+                       sway=self.rng.uniform(4.0, 8.0))
+
+    def _smash(self):
+        self.ball = None
+        self.state = "smash"
+        self.smash_t = self.SMASH_TIME
+        self.stars = min(self.STARS_NEEDED, self.stars + 1)
+        self.note_i = self.stars
+        self.idle_t = 0.0
+        tx, ty = self.TARGET
+        self.play(2, SND_NOTE_BASE + ((self.stars - 1) % 8))
+        self.play(3, SND_TOK)
+        self._ring(tx, ty, 10.0, 58.0, WHITE, 0.3)
+        self._burst_all(tx, ty, n=10, speed=72.0,
+                        colors=(WHITE, YELLOW, PINK, SLATE, BROWN))
+        self._hearts(tx, ty - 30.0, n=1)
+        for b in self.blocks:
+            if b["hx"] < 176.0:
+                side = -1.0
+            elif b["hx"] > 184.0:
+                side = 1.0
+            else:
+                side = self.rng.choice((-1.0, 1.0))
+            b["vx"] = side * self.rng.uniform(26.0, 76.0) + self.rng.uniform(-8.0, 8.0) + 6.0
+            b["vy"] = -self.rng.uniform(70.0, 150.0)
+            b["rest"] = False
+        if self.stars >= self.STARS_NEEDED:
+            self._start_party()
+
+    def _start_party(self):
+        self.party_t = self.PARTY_LEN
+        self.stars = self.STARS_NEEDED
+        self._confetti(38)
+        self._hearts(180.0, 86.0, n=4)
+        self._ring(180.0, 124.0, 12.0, 100.0, YELLOW, 0.5)
+        self.queue(0.05, 3, SND_CLEAN)
+        self.queue(0.32, 3, SND_FANFARE)
+
+    def _update_blocks(self, dt):
+        for b in self.blocks:
+            if b["rest"]:
+                continue
+            b["vy"] += 420.0 * dt
+            b["x"] += b["vx"] * dt
+            b["y"] += b["vy"] * dt
+            if b["y"] + 7.0 >= 152.0:
+                b["y"] = 145.0
+                if b["vy"] > 70.0:
+                    b["vy"] = -b["vy"] * 0.35
+                else:
+                    b["vy"] = 0.0
+                    b["vx"] *= 0.72
+                if abs(b["vx"]) < 6.0:
+                    b["vx"] = 0.0
+                    b["rest"] = True
+            if b["x"] < 12.0:
+                b["x"] = 12.0
+                b["vx"] = abs(b["vx"]) * 0.4
+            elif b["x"] > 228.0:
+                b["x"] = 228.0
+                b["vx"] = -abs(b["vx"]) * 0.4
+
+    def update(self, dt, inp):
+        self._update_blocks(dt)
+        if self.party_t > 0.0:
+            self.party_t = max(0.0, self.party_t - dt)
+            self.idle_t = 0.0
+            if inp.pressed:
+                self._ring(inp.px, inp.py, 4.0, 24.0, WHITE, 0.28)
+                self._burst_all(inp.px, inp.py, n=6, speed=48.0)
+                self.play(3, SND_POP)
+            elif inp.any_pressed:
+                self._burst_all(120.0 + self.rng.uniform(-50.0, 50.0),
+                                100.0 + self.rng.uniform(-24.0, 20.0), n=6, speed=48.0)
+                self.play(2, SND_NOTE_BASE + (self.note_i % 8))
+                self.note_i += 1
+            if self.party_t == 0.0:
+                self._new_round()
+                self.play(3, SND_POP)
+                self._ring(180.0, 124.0, 8.0, 46.0, WHITE, 0.3)
+            self._update_particles(dt)
+            return
+        if self.state == "fire":
+            b = self.ball
+            b["t"] += dt
+            u = min(1.0, b["t"] / self.FLY_TIME)
+            b["x"] = lerp(self.MUZZLE[0], self.TARGET[0], u)
+            b["y"] = lerp(self.MUZZLE[1], self.TARGET[1], u) - math.sin(math.pi * u) * 26.0
+            if inp.pressed or inp.any_pressed:
+                self._ring(inp.px, inp.py, 3.0, 14.0, WHITE, 0.2)
+                self.idle_t = 0.0
+            if u >= 1.0:
+                self._smash()
+        elif self.state == "smash":
+            self.smash_t = max(0.0, self.smash_t - dt)
+            if inp.pressed or inp.any_pressed:
+                self._ring(inp.px, inp.py, 3.0, 14.0, WHITE, 0.2)
+                self.idle_t = 0.0
+            if self.smash_t == 0.0:
+                self._build_blocks()
+                self.state = "ready"
+                self.play(3, SND_POP)
+                self._ring(180.0, 128.0, 8.0, 46.0, WHITE, 0.28)
+        elif inp.pressed or inp.any_pressed:
+            self._fire()
+        if inp.pressed or inp.held or inp.any_pressed:
+            self.idle_t = 0.0
+        else:
+            self.idle_t += dt
+        self._update_particles(dt)
+
+    def _draw_cannon(self):
+        # shadow, carriage and wheel
+        pyxel.elli(24, 152, 50, 10, TEAL)
+        pyxel.tri(30, 148, 58, 148, 42, 130, NAVY)
+        pyxel.tri(33, 146, 55, 146, 43, 133, MAROON)
+        # barrel (a chunky diagonal tube pointing up-right)
+        def tube(hw, col):
+            dx, dy = 0.894, -0.447      # along the barrel toward the muzzle
+            nx, ny = 0.447, 0.894       # across the barrel
+            bx, by = 38.0, 141.0
+            mx, my = self.MUZZLE
+            b1 = (bx + nx * hw, by + ny * hw)
+            b2 = (bx - nx * hw, by - ny * hw)
+            m1 = (mx + nx * hw, my + ny * hw)
+            m2 = (mx - nx * hw, my - ny * hw)
+            pyxel.tri(int(b1[0]), int(b1[1]), int(b2[0]), int(b2[1]), int(m1[0]), int(m1[1]), col)
+            pyxel.tri(int(b2[0]), int(b2[1]), int(m1[0]), int(m1[1]), int(m2[0]), int(m2[1]), col)
+        tube(8.0, NAVY)
+        tube(5.5, BLUE)
+        pyxel.line(42, 139, 64, 128, LGRAY)
+        pyxel.circ(68, 126, 7, NAVY)
+        pyxel.circ(68, 126, 5, BROWN)
+        pyxel.circ(68, 126, 3, NAVY)
+        pyxel.circ(26, 127, 2, YELLOW)
+        # wheel
+        pyxel.circ(42, 150, 11, NAVY)
+        pyxel.circ(42, 150, 8, MAROON)
+        pyxel.circ(42, 150, 3, LGRAY)
+        for k in range(4):
+            ang = k * math.tau / 4.0 + 0.4
+            pyxel.line(42, 150, int(42 + math.cos(ang) * 8), int(150 + math.sin(ang) * 8), MAROON)
+
+    def _draw_block(self, b):
+        x, y = int(round(b["x"])), int(round(b["y"]))
+        pyxel.rect(x - 9, y - 8, 18, 16, NAVY)
+        pyxel.rect(x - 8, y - 7, 16, 14, b["col"])
+        pyxel.rect(x - 8, y - 7, 16, 3, WHITE if b["col"] != YELLOW else CREAM)
+        pyxel.rect(x - 8, y - 7, 3, 14, WHITE if b["col"] != YELLOW else CREAM)
+        pyxel.circ(x + 1, y + 1, 2, CREAM)
+        pyxel.pset(x + 1, y + 1, MAROON)
+
+    def draw(self):
+        t = self.app.time
+        draw_day_bg(t, self.clouds, (), ())
+        # a few daisies at the edges of the meadow
+        for fx, fy, fc in self.daisies:
+            x, y = int(fx), int(fy)
+            pyxel.line(x, y, x, y + 4, TEAL)
+            pyxel.circ(x, y, 2, fc)
+            pyxel.pset(x, y, YELLOW)
+        # little flag behind the tower
+        pyxel.line(212, 112, 212, 152, MAROON)
+        pyxel.tri(213, 112, 213, 122, 226, 117, PINK)
+        pyxel.tri(213, 112, 213, 122, 226, 117, CRIMSON)
+        self._draw_cannon()
+        for b in self.blocks:
+            self._draw_block(b)
+        if self.state == "fire" and self.ball is not None:
+            bx, by = int(round(self.ball["x"])), int(round(self.ball["y"]))
+            pyxel.circ(bx, by, 6, NAVY)
+            pyxel.circ(bx, by, 5, LGRAY)
+            pyxel.circ(bx - 1, by - 1, 2, WHITE)
+        self._draw_particles()
+        if (self.idle_t > self.HINT_DELAY and self.party_t <= 0.0
+                and self.state == "ready"):
+            self.draw_hand_hint(102.0, 136.0, t)
+        draw_star_row(120.0, 14.0, self.STARS_NEEDED, self.stars, empty_col=NAVY, gap=12)
+
+
+class RingActivity(Activity):
+    """Toss colourful rings onto three festival bottles."""
+
+    bgm = 4
+    STARS_NEEDED = 5
+    PARTY_LEN = 2.0
+    HINT_DELAY = 2.0
+    FLY_TIME = 0.55
+    PEG_XS = (78.0, 120.0, 162.0)
+    PEG_TOP_Y = 102.0
+    BOTTLE_COLS = (MINT, YELLOW, PINK)
+    RING_COLS = (CRIMSON, YELLOW, MINT, SLATE, PINK)
+
+    def setup(self):
+        self.clouds = DEFAULT_CLOUDS
+        self._new_round()
+
+    def _new_round(self):
+        self.stars = 0
+        self.note_i = 0
+        self.party_t = 0.0
+        self.rings = []
+        self.fly = None
+        self.idle_t = 0.0
+
+    def enter(self):
+        self.idle_t = 0.0
+
+    def _peg_at(self, px):
+        best, best_d = 0, 1e9
+        for i, x in enumerate(self.PEG_XS):
+            d = abs(px - x)
+            if d < best_d:
+                best, best_d = i, d
+        return best
+
+    def _ring_y(self, peg, count_before):
+        return self.PEG_TOP_Y + 6.0 + count_before * 2.0
+
+    def _toss(self, peg):
+        if self.fly is not None or self.party_t > 0.0 or len(self.rings) >= self.STARS_NEEDED:
+            return
+        on_peg = sum(1 for r in self.rings if r["peg"] == peg)
+        self.fly = {"t": 0.0, "peg": peg,
+                    "x0": 120.0 + self.rng.uniform(-20.0, 20.0), "y0": 168.0,
+                    "tx": self.PEG_XS[peg], "ty": self._ring_y(peg, on_peg),
+                    "col": self.RING_COLS[len(self.rings) % len(self.RING_COLS)],
+                    "x": 120.0, "y": 168.0}
+        self.idle_t = 0.0
+        self.play(3, SND_SWOOSH)
+
+    def _land(self, f):
+        ring = {"peg": f["peg"], "x": f["tx"], "y": f["ty"],
+                "col": f["col"], "spin": 0.35}
+        self.rings.append(ring)
+        self.fly = None
+        self.stars = min(self.STARS_NEEDED, self.stars + 1)
+        self.note_i = self.stars
+        self.idle_t = 0.0
+        self.play(2, SND_NOTE_BASE + ((self.stars - 1) % 8))
+        self.play(3, SND_TOK)
+        self.play(3, SND_SPARKLE)
+        self._ring(ring["x"], ring["y"], 6.0, 30.0, WHITE, 0.28)
+        self._burst_all(ring["x"], ring["y"], n=7, speed=48.0,
+                        colors=(ring["col"], WHITE, YELLOW, PINK))
+        self._hearts(ring["x"], ring["y"] - 18.0, n=1)
+        if self.stars >= self.STARS_NEEDED:
+            self._start_party()
+
+    def _start_party(self):
+        self.party_t = self.PARTY_LEN
+        self.stars = self.STARS_NEEDED
+        self._confetti(36)
+        self._hearts(120.0, 78.0, n=4)
+        self._ring(120.0, 110.0, 12.0, 92.0, YELLOW, 0.5)
+        self.queue(0.05, 3, SND_CLEAN)
+        self.queue(0.32, 3, SND_FANFARE)
+
+    def update(self, dt, inp):
+        for r in self.rings:
+            if r["spin"] > 0.0:
+                r["spin"] = max(0.0, r["spin"] - dt)
+        if self.party_t > 0.0:
+            self.party_t = max(0.0, self.party_t - dt)
+            self.idle_t = 0.0
+            if inp.pressed:
+                self._ring(inp.px, inp.py, 4.0, 24.0, WHITE, 0.28)
+                self._burst_all(inp.px, inp.py, n=6, speed=48.0)
+                self.play(3, SND_POP)
+            elif inp.any_pressed:
+                self._burst_all(120.0 + self.rng.uniform(-50.0, 50.0),
+                                94.0 + self.rng.uniform(-24.0, 20.0), n=6, speed=48.0)
+                self.play(2, SND_NOTE_BASE + (self.note_i % 8))
+                self.note_i += 1
+            if self.party_t == 0.0:
+                self._new_round()
+                self.play(3, SND_POP)
+                self._ring(120.0, 112.0, 8.0, 46.0, WHITE, 0.3)
+            self._update_particles(dt)
+            return
+        if self.fly is not None:
+            f = self.fly
+            f["t"] += dt
+            u = min(1.0, f["t"] / self.FLY_TIME)
+            f["x"] = lerp(f["x0"], f["tx"], u)
+            f["y"] = lerp(f["y0"], f["ty"], u) - math.sin(math.pi * u) * 64.0
+            if self.frame % 2 == 0:
+                self._emit("star", f["x"] + self.rng.uniform(-6.0, 6.0),
+                           f["y"] + self.rng.uniform(-5.0, 5.0),
+                           vx=0.0, vy=self.rng.uniform(4.0, 14.0), life=0.25,
+                           color=self.rng.choice((WHITE, YELLOW)), size=1)
+            if inp.pressed or inp.any_pressed:
+                self._ring(inp.px, inp.py, 3.0, 14.0, WHITE, 0.2)
+                self.idle_t = 0.0
+            if u >= 1.0:
+                self._land(f)
+        elif inp.pressed:
+            self._toss(self._peg_at(inp.px))
+        elif inp.any_pressed:
+            self._toss(self.rng.randrange(len(self.PEG_XS)))
+        if inp.pressed or inp.held or inp.any_pressed:
+            self.idle_t = 0.0
+        else:
+            self.idle_t += dt
+        self._update_particles(dt)
+
+    def _draw_bottle(self, i):
+        x = int(self.PEG_XS[i])
+        col = self.BOTTLE_COLS[i]
+        pyxel.elli(x - 12, 134, 24, 6, MAROON)
+        pyxel.rect(x - 10, 113, 20, 26, NAVY)
+        pyxel.rect(x - 8, 114, 16, 24, col)
+        pyxel.rect(x - 6, 116, 3, 18, WHITE)
+        pyxel.rect(x - 6, 122, 12, 9, CREAM)
+        pyxel.circ(x, 126, 2, col)
+        pyxel.rect(x - 4, 104, 8, 10, NAVY)
+        pyxel.rect(x - 3, 105, 6, 9, col)
+        pyxel.rect(x - 5, 101, 10, 4, NAVY)
+        pyxel.rect(x - 4, 102, 8, 2, CRIMSON)
+        sparkle(x + 8, 118, WHITE, 1)
+
+    def _draw_ring(self, x, y, col, shine=False):
+        xi, yi = int(round(x)), int(round(y))
+        for r in (11, 10, 9):
+            pyxel.circb(xi, yi, r, col)
+        pyxel.circb(xi, yi, 11, NAVY)
+        pyxel.pset(xi - 7, yi - 7, WHITE)
+        if shine:
+            sparkle(xi + 9, yi - 8, WHITE, 1)
+
+    def draw(self):
+        t = self.app.time
+        pyxel.rect(0, 0, WIDTH, HEIGHT, SLATE)
+        pyxel.circ(208, 30, 13, YELLOW)
+        pyxel.circ(203, 25, 4, CREAM)
+        for cx0, cy0, sc, sp in self.clouds[:2]:
+            cx = (cx0 + t * sp * 2.0) % (WIDTH + 70.0) - 35.0
+            _cloud(cx, cy0 * 0.55 + 16.0, sc * 0.7, WHITE)
+        pyxel.elli(-40, 96, 180, 44, TEAL)
+        pyxel.elli(110, 98, 180, 42, TEAL)
+        pyxel.elli(-20, 102, 150, 32, MINT)
+        pyxel.elli(130, 104, 140, 28, MINT)
+        pyxel.rect(0, 126, WIDTH, 54, MINT)
+        pyxel.rect(0, 126, WIDTH, 2, TEAL)
+        for fx, fy, fc in ((18, 160, PINK), (224, 166, YELLOW), (36, 174, WHITE),
+                           (204, 152, PINK), (10, 144, YELLOW)):
+            pyxel.line(fx, fy, fx, fy + 4, TEAL)
+            pyxel.circ(fx, fy, 2, fc)
+            pyxel.pset(fx, fy, YELLOW)
+        # festival bunting
+        pyxel.line(16, 36, 120, 46, BROWN)
+        pyxel.line(120, 46, 224, 36, BROWN)
+        for k in range(9):
+            fx = 30 + k * 22
+            fy = 37 + int(round(math.sin((k + 0.5) / 9.0 * math.pi) * 8.0))
+            col = (PINK, YELLOW, MINT, SLATE)[k % 4]
+            pyxel.tri(fx - 6, fy, fx + 6, fy, fx, fy + 8, NAVY)
+            pyxel.tri(fx - 4, fy + 1, fx + 4, fy + 1, fx, fy + 6, col)
+        # little festival stall
+        for lx in (56, 178):
+            pyxel.rect(lx, 160, 6, 18, MAROON)
+        pyxel.rect(48, 161, 144, 15, NAVY)
+        pyxel.rect(50, 162, 140, 13, BROWN)
+        pyxel.rect(50, 162, 140, 2, MAROON)
+        for sx in range(58, 186, 18):
+            pyxel.line(sx, 165, sx + 6, 175, MAROON)
+        pyxel.rect(46, 138, 148, 23, CREAM)
+        for k in range(0, 148, 16):
+            pyxel.rect(46 + k, 138, 8, 21, PINK)
+        pyxel.rect(46, 138, 148, 3, MAROON)
+        for k in range(10):
+            cx = 52 + k * 15
+            pyxel.circ(cx, 160, 6, PINK if k % 2 == 0 else CREAM)
+        # the three bottles and the rings already hanging on them
+        for i in range(len(self.PEG_XS)):
+            self._draw_bottle(i)
+        for r in sorted(self.rings, key=lambda q: q["y"]):
+            self._draw_ring(r["x"], r["y"], r["col"], shine=r["spin"] > 0.0)
+        if self.fly is not None:
+            self._draw_ring(self.fly["x"], self.fly["y"], self.fly["col"], shine=True)
+        self._draw_particles()
+        if (self.idle_t > self.HINT_DELAY and self.party_t <= 0.0
+                and self.fly is None and self.stars < self.STARS_NEEDED):
+            self.draw_hand_hint(152.0, 130.0, t)
+        draw_star_row(120.0, 14.0, self.STARS_NEEDED, self.stars, empty_col=NAVY, gap=12)
+
+
 # ---------------------------------------------------------------------------
 # Menu: a swipeable deck of twelve big picture cards
 # ---------------------------------------------------------------------------
@@ -11898,6 +12755,10 @@ class MenuActivity(Activity):
         ("TRAMPOLINE", 46, MINT, CRIMSON),
         ("PANCAKE", 47, YELLOW, MAROON),
         ("CUCKOO", 48, BROWN, MAROON),
+        ("CURLING", 49, SLATE, TEAL),
+        ("BASKET", 50, BROWN, NAVY),
+        ("CANNON", 51, GRAY, MAROON),
+        ("RING", 52, MINT, PURPLE),
     )
 
     def setup(self):
@@ -13220,6 +14081,90 @@ class MenuActivity(Activity):
         sparkle(cx + 14, cy - 10, YELLOW, 2, g=g)
         sparkle(cx - 14, cy - 7, WHITE, 1, g=g)
 
+    def _icon_curling(self, g, cx, cy, t):
+        g.circ(cx + 3, cy - 4, 14, NAVY)
+        g.circ(cx + 3, cy - 4, 13, SLATE)
+        g.circ(cx + 3, cy - 4, 9, WHITE)
+        g.circ(cx + 3, cy - 4, 5, CRIMSON)
+        g.circ(cx + 3, cy - 4, 2, WHITE)
+        g.elli(cx - 12, cy + 12, 16, 4, NAVY)
+        g.circ(cx - 6, cy + 8, 8, NAVY)
+        g.circ(cx - 6, cy + 8, 6.6, LGRAY)
+        g.circ(cx - 6, cy + 8, 4.2, CRIMSON)
+        g.circ(cx - 8, cy + 6, 1.6, WHITE)
+        g.rect(cx - 8.6, cy - 1, 5.2, 6, NAVY)
+        g.rect(cx - 7.6, cy, 3.2, 5, CRIMSON)
+        g.circ(cx - 6, cy - 1, 2.6, NAVY)
+        g.circ(cx - 6, cy - 1, 1.6, CRIMSON)
+        sparkle(cx + 14, cy - 14, YELLOW, 2, g=g)
+        sparkle(cx - 15, cy - 8, WHITE, 1, g=g)
+
+    def _icon_basket(self, g, cx, cy, t):
+        g.rect(cx + 7, cy - 15, 8, 24, NAVY)
+        g.rect(cx + 8.6, cy - 13.4, 4.8, 20, WHITE)
+        g.rect(cx + 9.6, cy - 7, 2.6, 7, CRIMSON)
+        g.line(cx + 6, cy - 6, cx - 3, cy - 4, NAVY)
+        g.elli(cx - 12, cy - 8, 22, 8, NAVY)
+        g.elli(cx - 10, cy - 7, 18, 6, CRIMSON)
+        for k in (-6, -2, 2, 6):
+            g.line(cx + k, cy - 2, cx + k * 0.6, cy + 8, WHITE)
+        g.line(cx - 4, cy + 3, cx + 4, cy + 3, LGRAY)
+        g.line(cx - 2, cy + 7, cx + 2, cy + 7, LGRAY)
+        g.circ(cx - 3, cy + 7, 8.2, NAVY)
+        g.circ(cx - 3, cy + 7, 7, BROWN)
+        g.line(cx - 10, cy + 7, cx + 4, cy + 7, MAROON)
+        g.line(cx - 3, cy, cx - 3, cy + 14, MAROON)
+        g.line(cx - 8, cy + 2, cx + 2, cy + 12, MAROON)
+        g.pset(cx - 5, cy + 4, CREAM)
+        sparkle(cx - 14, cy - 12, YELLOW, 2, g=g)
+
+    def _icon_cannon(self, g, cx, cy, t):
+        bx, by, mx, my = cx - 10, cy + 4, cx + 5, cy - 8
+        ln = math.hypot(mx - bx, my - by)
+        nx, ny = -(my - by) / ln, (mx - bx) / ln
+
+        def tube(hw, col):
+            g.tri(bx + nx * hw, by + ny * hw, bx - nx * hw, by - ny * hw,
+                  mx + nx * hw, my + ny * hw, col)
+            g.tri(bx - nx * hw, by - ny * hw, mx + nx * hw, my + ny * hw,
+                  mx - nx * hw, my - ny * hw, col)
+
+        tube(7.4, NAVY)
+        tube(5.2, BLUE)
+        g.line(cx - 8, cy + 6, cx + 3, cy - 4, LGRAY)
+        g.circ(mx, my, 5.4, NAVY)
+        g.circ(mx, my, 3.8, BROWN)
+        g.circ(mx, my, 2.0, NAVY)
+        g.tri(cx - 15, cy + 12, cx - 1, cy + 12, cx - 9, cy + 1, NAVY)
+        g.tri(cx - 12, cy + 11, cx - 4, cy + 11, cx - 9, cy + 4, MAROON)
+        g.circ(cx - 7, cy + 11.6, 5.4, NAVY)
+        g.circ(cx - 7, cy + 11.6, 3.8, MAROON)
+        g.circ(cx - 7, cy + 11.6, 1.4, LGRAY)
+        for ox, oy, col in ((12, 9.4, CRIMSON), (6, 9.4, YELLOW), (9, 2.8, MINT)):
+            g.rect(cx + ox - 3.6, cy + oy - 3.2, 7.2, 6.4, NAVY)
+            g.rect(cx + ox - 2.8, cy + oy - 2.4, 5.6, 4.8, col)
+        sparkle(cx + 13, cy - 9, YELLOW, 2, g=g)
+        sparkle(cx - 14, cy - 11, WHITE, 1, g=g)
+
+    def _icon_ring(self, g, cx, cy, t):
+        g.line(cx - 16, cy + 14, cx + 16, cy + 14, MAROON)
+        g.rect(cx - 13, cy + 11, 26, 3, CREAM)
+        for ox, col in ((-8, MINT), (8, YELLOW)):
+            g.rect(cx + ox - 5, cy + 1, 10, 12, NAVY)
+            g.rect(cx + ox - 4, cy + 2, 8, 10, col)
+            g.rect(cx + ox - 2.4, cy - 5, 4.8, 6, NAVY)
+            g.rect(cx + ox - 1.6, cy - 4.4, 3.2, 5.4, col)
+            g.rect(cx + ox - 2.6, cy - 8, 5.2, 3.2, NAVY)
+            g.rect(cx + ox - 1.8, cy - 7.4, 3.6, 2, CRIMSON)
+        for r in (8, 7, 6):
+            g.circb(cx - 8, cy - 3, r, CRIMSON)
+        g.pset(cx - 13, cy - 8, WHITE)
+        for r in (7, 6, 5):
+            g.circb(cx + 9, cy - 9, r, SLATE)
+        g.pset(cx + 5, cy - 13, WHITE)
+        sparkle(cx + 14, cy + 3, YELLOW, 2, g=g)
+        sparkle(cx - 15, cy + 4, WHITE, 1, g=g)
+
     ICONS = ("_icon_poke", "_icon_balloons", "_icon_scribble", "_icon_bubbles",
              "_icon_blocks", "_icon_music", "_icon_peekaboo", "_icon_pinball",
              "_icon_mole", "_icon_target", "_icon_aquarium", "_icon_ice",
@@ -13231,7 +14176,8 @@ class MenuActivity(Activity):
              "_icon_bowling", "_icon_domino", "_icon_frog", "_icon_egg",
              "_icon_teeth", "_icon_fishing", "_icon_stars", "_icon_rainbow",
              "_icon_rocket", "_icon_robot", "_icon_piano", "_icon_magic",
-             "_icon_dolphin", "_icon_trampoline", "_icon_pancake", "_icon_cuckoo")
+             "_icon_dolphin", "_icon_trampoline", "_icon_pancake", "_icon_cuckoo",
+             "_icon_curling", "_icon_basket", "_icon_cannon", "_icon_ring")
 
 
 # ---------------------------------------------------------------------------
@@ -13273,7 +14219,7 @@ class App:
         self.wipe = None
 
         self.menu = MenuActivity(self)
-        # scene indices: 0 menu, 1..48 in the same order as the menu deck
+        # scene indices: 0 menu, 1..52 (the menu card order is set by TILES)
         self.scenes = [
             self.menu,
             PokeActivity(self),
@@ -13324,6 +14270,10 @@ class App:
             TrampolineActivity(self),
             PancakeActivity(self),
             CuckooActivity(self),
+            CurlingActivity(self),
+            BasketActivity(self),
+            CannonActivity(self),
+            RingActivity(self),
         ]
         self.scene_index = 0
         self.scene = self.menu
@@ -13445,6 +14395,52 @@ class App:
         pyxel.sounds[BGM4_BASS].mml(bass4)
         pyxel.musics[3].set([BGM4_LEAD], [BGM4_BASS])
 
+        # -- track 4 "sunny skip": a bright skipping tune ---------------------
+        lead5 = (
+            "T138 Q64 @2 V52 O4 "
+            "G8 E8 G8 >C8 <G8 E8 D8 R8 "
+            "G8 E8 G8 >C8 <G8 E8 E8 R8 "
+            "A8 F8 A8 >C8 <A8 F8 D8 R8 "
+            "A8 F8 A8 >C8 <A8 F8 D8 R8 "
+            "G8 E8 G8 >C8 <G8 B8 D8 R8 "
+            ">C8 <G8 E8 G8 D8 G8 B8 R8 "
+            "G8 E8 G8 >C8 <G8 B8 D8 R8 "
+            ">C8 <G8 E8 G8 D8 G8 >C8 R8"
+        )
+        bass5 = (
+            "T138 Q70 @0 V78 O2 "
+            "G8 R8 D8 R8 G8 R8 D8 R8 G8 R8 D8 R8 G8 R8 D8 R8 "
+            "C8 R8 G8 R8 C8 R8 G8 R8 D8 R8 A8 R8 D8 R8 A8 R8 "
+            "G8 R8 D8 R8 G8 R8 D8 R8 C8 R8 G8 R8 D8 R8 G8 R8 "
+            "G8 R8 D8 R8 G8 R8 D8 R8 G8 R8 D8 R8 G8 R8 D8 R8"
+        )
+        pyxel.sounds[BGM5_LEAD].mml(lead5)
+        pyxel.sounds[BGM5_BASS].mml(bass5)
+        pyxel.musics[4].set([BGM5_LEAD], [BGM5_BASS])
+
+        # -- track 5 "matsuri": a little festival tune ------------------------
+        lead6 = (
+            "T124 Q70 @1 V52 O4 @ENV1{127,2,112,7,70,12,0} "
+            "D8 D8 E8 G8 A8 A8 G8 R8 "
+            "A8 G8 E8 D8 E8 G8 E8 R8 "
+            "D8 D8 E8 G8 A8 >C8 <A8 G8 R8 "
+            "A8 G8 E8 D8 G8 A8 D8 R8 "
+            "D8 E8 G8 A8 >C8 D8 <A8 G8 R8 "
+            "A8 G8 E8 G8 D8 E8 D8 R8 "
+            "D8 D8 E8 G8 A8 A8 G8 R8 "
+            "A8 G8 E8 D8 E8 G8 E8 R8"
+        )
+        bass6 = (
+            "T124 Q74 @0 V82 O2 @ENV1{127,3,100,8,50,12,0} "
+            "D8 R8 D8 R8 A8 R8 D8 R8 D8 R8 D8 R8 A8 R8 D8 R8 "
+            "G8 R8 G8 R8 D8 R8 G8 R8 G8 R8 G8 R8 D8 R8 G8 R8 "
+            "D8 R8 D8 R8 A8 R8 D8 R8 D8 R8 D8 R8 A8 R8 D8 R8 "
+            "D8 R8 D8 R8 A8 R8 D8 R8 A8 R8 A8 R8 A8 R8 A8 R8"
+        )
+        pyxel.sounds[BGM6_LEAD].mml(lead6)
+        pyxel.sounds[BGM6_BASS].mml(bass6)
+        pyxel.musics[5].set([BGM6_LEAD], [BGM6_BASS])
+
         # -- eight ascending notes in C major pentatonic --------------------
         notes = ("C", "D", "E", "G", "A", "C", "D", "E")
         for i, (note, octv) in enumerate(zip(notes, (4, 4, 4, 4, 4, 5, 5, 5))):
@@ -13479,6 +14475,7 @@ class App:
             SND_ROLL: "T240 Q80 @0 V88 O2 @ENV1{127,2,92,6,45,8,0} C16 D16 E16 G8",
             SND_CUCKOO: "T260 Q84 @2 V96 O5 G8 E8 R8 G8 E4",
             SND_BEEP: "T480 Q80 @0 V88 O4 C16 E16 G8 E16 C16 G4",
+            SND_SWISH: "T520 Q82 @3 V74 O3 @ENV1{127,2,72,5,30,8,0} C16 R16 @2 V80 O5 E16 G8",
             SND_DRUM_BASE + 0: "T320 Q80 @0 V115 O2 @ENV1{127,3,120,10,45,12,0} G8 @3 V75 O1 C16",
             SND_DRUM_BASE + 1: "T320 Q80 @0 V115 O2 @ENV1{127,3,120,10,45,12,0} A8 @3 V75 O1 C16",
             SND_DRUM_BASE + 2: "T320 Q80 @0 V115 O2 @ENV1{127,3,120,10,45,12,0} B8 @3 V75 O1 C16",
