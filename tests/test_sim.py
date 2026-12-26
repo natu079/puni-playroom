@@ -73,6 +73,30 @@ class Base(unittest.TestCase):
         self.train = self.app.scenes[22]
         self.picnic = self.app.scenes[23]
         self.snowman = self.app.scenes[24]
+        self.kazu = self.app.scenes[25]
+        self.count = self.app.scenes[26]
+        self.color = self.app.scenes[27]
+        self.letter = self.app.scenes[28]
+        self.pinball = self.app.scenes[29]
+        self.catch = self.app.scenes[30]
+        self.ice = self.app.scenes[31]
+        self.pizza = self.app.scenes[32]
+        self.bowling = self.app.scenes[33]
+        self.domino = self.app.scenes[34]
+        self.frog = self.app.scenes[35]
+        self.egg = self.app.scenes[36]
+        self.teeth = self.app.scenes[37]
+        self.fishing = self.app.scenes[38]
+        self.stars_game = self.app.scenes[39]
+        self.rainbow = self.app.scenes[40]
+        self.rocket = self.app.scenes[41]
+        self.robot = self.app.scenes[42]
+        self.piano = self.app.scenes[43]
+        self.magic = self.app.scenes[44]
+        self.dolphin = self.app.scenes[45]
+        self.trampoline = self.app.scenes[46]
+        self.pancake = self.app.scenes[47]
+        self.cuckoo = self.app.scenes[48]
         st["log"].clear()
 
     # ---- pointer helpers --------------------------------------------------
@@ -204,17 +228,18 @@ class MenuAndAppTests(Base):
         app = self.app
         self.assertEqual(app.scene_index, 0)
         self.assertIs(app.scene, self.menu)
-        self.assertEqual(len(app.scenes), 25)
+        self.assertEqual(len(app.scenes), 49)
         self.assertEqual(self.menu.sel, 0)
         self.assertEqual((self.menu.page, self.menu.page_pos), (0.0, 0.0))
-        self.assertEqual(len(self.menu.TILES), 24)
-        self.assertEqual([t[1] for t in self.menu.TILES], list(range(1, 25)))
+        self.assertEqual(len(self.menu.TILES), 48)
+        self.assertEqual([t[1] for t in self.menu.TILES], list(range(1, 49)))
         self.assertEqual(len(app.scenes) - 1, len(self.menu.TILES))
-        self.assertEqual(len(self.menu.ICONS), 24)
+        self.assertEqual(len(self.menu.ICONS), 48)
         self.assertEqual(self.menu.PER_PAGE, 4)
-        self.assertEqual(self.menu.n_pages, 6)
+        self.assertEqual(self.menu.n_pages, 12)
         self.assertEqual(self.menu.TILES[0][1:3], (1, m.PINK))
-        self.assertEqual(self.menu.TILES[-1][1:3], (24, m.SLATE))
+        self.assertEqual(self.menu.TILES[24][1:3], (25, m.CREAM))
+        self.assertEqual(self.menu.TILES[-1][1:3], (48, m.BROWN))
         self.assertIsNone(app.wipe)
         app.draw()
         for _ in range(20):
@@ -313,7 +338,7 @@ class MenuAndAppTests(Base):
         self.app.draw()
         # left from the top-left card slides back round to the last page
         self.key(px.KEY_LEFT)
-        self.assertEqual((menu.sel, menu.page), (21, -1.0))
+        self.assertEqual((menu.sel, menu.page), (45, -1.0))
         menu.update(DT, m.Inp())                     # the page slides over to it
         self.assertLess(menu.page_pos, 0.0)          # ...easing towards -1.0
         self.assertGreater(menu.page_pos, -1.0)
@@ -361,7 +386,7 @@ class MenuAndAppTests(Base):
         self.key(px.GAMEPAD1_BUTTON_DPAD_LEFT)
         self.assertEqual(self.menu.sel, 0)
         self.key(px.GAMEPAD1_BUTTON_DPAD_LEFT)
-        self.assertEqual((self.menu.sel, self.menu.page), (21, -1.0))
+        self.assertEqual((self.menu.sel, self.menu.page), (45, -1.0))
         self.menu_snap()
         self.key(px.GAMEPAD1_BUTTON_DPAD_RIGHT)
         self.assertEqual((self.menu.sel, self.menu.page), (0, 0.0))
@@ -465,6 +490,124 @@ class MenuAndAppTests(Base):
         self.assertEqual(self.menu.sel, 16)
         self.assertEqual(self.menu.page, 4.0)
 
+    def test_shuffle_button_jumps_to_another_scene_from_any_game(self):
+        app = self.app
+        seen = set()
+        for idx in (1, 7, 24, 25, 31, 40, 48):
+            self.scene(idx)
+            app.draw()
+            self.set_ptr(m.NEXT_X, m.NEXT_Y, pressed=True, held=True)
+            app.update()
+            px._state["pressed"].discard(M)
+            self.assertIsNotNone(app.wipe, idx)
+            target = app.wipe["index"]
+            self.assertNotEqual(target, idx, idx)
+            self.assertTrue(1 <= target <= 48, target)
+            self.assertEqual(app.wipe["col"], self.menu.TILES[target - 1][2])
+            self.assertEqual((app.wipe["x"], app.wipe["y"]), (float(m.NEXT_X), float(m.NEXT_Y)))
+            self.assertEqual(app.wipe["phase"], 0)
+            self.assertEqual(app.scene_index, idx)         # switches mid-wipe
+            # input is swallowed while the iris grows
+            self.key(px.KEY_ESCAPE)
+            self.assertEqual(app.wipe["index"], target)
+            self.assertEqual(app.scene_index, idx)
+            self.release()
+            for _ in range(40):
+                app.update()
+                if app.wipe is None:
+                    break
+            self.assertIsNone(app.wipe)
+            self.assertEqual(app.scene_index, target)
+            self.assertIs(app.scene, app.scenes[target])
+            app.draw()
+            seen.add(target)
+            px._state["log"].clear()
+        self.assertGreater(len(seen), 3)
+        self.assertNotIn(0, seen)
+
+    def test_shuffle_button_big_hit_area_and_home_priority(self):
+        app = self.app
+        # 17px off-centre still counts as a press on the shuffle button
+        self.scene(3)
+        self.press_at(m.NEXT_X + 15.0, m.NEXT_Y + 8.0)
+        self.assertIsNotNone(app.wipe)
+        self.assertNotEqual(app.wipe["index"], 3)
+        self.release()
+        self.settle_wipe()
+        self.assertNotEqual(app.scene_index, 0)
+        self.assertNotEqual(app.scene_index, 3)
+        # the house button still wins on its own side of the border
+        self.scene(3)
+        self.press_at(m.HOME_X + 19.0, m.HOME_Y)
+        self.assertIsNotNone(app.wipe)
+        self.assertEqual(app.wipe["index"], 0)
+        self.assertEqual(app.wipe["col"], m.CREAM)
+        self.release()
+        self.settle_wipe()
+        self.assertEqual(app.scene_index, 0)
+
+    def test_shuffle_picker_and_tints(self):
+        app = self.app
+        app.rng.seed(7)
+        for cur in (1, 12, 23, 34, 48):
+            app.open_scene(cur)
+            picks = [app.next_scene_index() for _ in range(40)]
+            self.assertTrue(all(1 <= p <= 48 for p in picks))
+            self.assertNotIn(cur, picks)
+            self.assertGreaterEqual(len(set(picks)), 12)
+            self.assertGreaterEqual(len(set(picks[:12])), 2)
+        for i, tile in enumerate(self.menu.TILES):
+            self.assertEqual(app.scene_tint(i + 1), tile[2])
+        self.assertEqual(app.scene_tint(999), m.YELLOW)
+
+    def test_menu_does_not_show_or_trigger_shuffle(self):
+        app = self.app
+        self.assertEqual(app.scene_index, 0)
+        for x, y in ((m.NEXT_X, m.NEXT_Y), (m.NEXT_X + 6, m.NEXT_Y - 8)):
+            self.tap_at(x, y)
+            self.assertIsNone(app.wipe)
+            self.assertEqual(app.scene_index, 0)
+            self.assertIsNone(self.menu.drag)
+            self.assertEqual(self.menu.page, 0.0)
+            app.draw()
+
+    def test_background_tunes_switch_with_the_scenes(self):
+        app = self.app
+        self.assertEqual(app.bgm, 0)
+        px._state["log"].clear()
+        app.open_scene(1)                       # POKE keeps the menu tune
+        self.assertEqual(app.bgm, 0)
+        self.assertNotIn(("playm", 0), px._state["log"])
+        app.open_scene(5)                       # BLOCKS: bouncy tune
+        self.assertEqual(app.bgm, 1)
+        self.assertIn(("playm", 1), px._state["log"])
+        px._state["log"].clear()
+        app.open_scene(26)                      # COUNT shares tune 1: no restart
+        self.assertEqual(app.bgm, 1)
+        self.assertNotIn(("playm", 1), px._state["log"])
+        app.open_scene(37)                      # TEETH: calm night tune
+        self.assertEqual(app.bgm, 2)
+        self.assertIn(("playm", 2), px._state["log"])
+        px._state["log"].clear()
+        app.open_scene(20)                      # FIREWORKS also tune 2
+        self.assertEqual(app.bgm, 2)
+        self.assertNotIn(("playm", 2), px._state["log"])
+        app.open_scene(22)                      # TRAIN: happy march tune
+        self.assertEqual(app.bgm, 3)
+        self.assertIn(("playm", 3), px._state["log"])
+        app.open_scene(0)                       # home again: gentle menu tune
+        self.assertEqual(app.bgm, 0)
+        self.assertIn(("playm", 0), px._state["log"])
+        # every scene asks for one of the four existing tunes
+        used = set()
+        for i in range(1, len(app.scenes)):
+            app.open_scene(i)
+            want = getattr(app.scenes[i], "bgm", 0)
+            self.assertIn(want, (0, 1, 2, 3))
+            self.assertEqual(app.bgm, want)
+            used.add(want)
+        self.assertEqual(used, {0, 1, 2, 3})
+
     def test_open_scene_clears_queued_sfx_and_same_scene_is_noop(self):
         self.scene(1)
         self.app.queue_sfx(0.05, 3, m.SND_POP)
@@ -516,11 +659,18 @@ class MenuAndAppTests(Base):
                      m.SND_CLEAN, m.SND_SPARKLE, m.SND_TOK, m.SND_PEEK,
                      m.SND_BOING, m.SND_TOOT, m.SND_MUNCH, m.SND_WATER,
                      m.SND_BELL, m.SND_WHEE, m.SND_BOOM, m.SND_WHISTLE,
-                     m.SND_SWOOSH, m.BGM_LEAD, m.BGM_BASS):
+                     m.SND_SWOOSH, m.SND_SPLASH, m.SND_ROLL, m.SND_CUCKOO,
+                     m.SND_BEEP, m.BGM_LEAD, m.BGM_BASS, m.BGM2_LEAD,
+                     m.BGM2_BASS, m.BGM3_LEAD, m.BGM3_BASS, m.BGM4_LEAD,
+                     m.BGM4_BASS):
             self.assertTrue(px.sounds[slot].text, slot)
         for slot in m.VOICE.values():
             self.assertTrue(px.sounds[slot].text)
-        self.assertEqual(len(px.musics[0].channels), 2)
+        # four looping background tunes, each with a lead and a bass channel
+        for i in range(4):
+            self.assertEqual(len(px.musics[i].channels), 2, i)
+            self.assertTrue(px.musics[i].channels[0][0] >= m.BGM_LEAD)
+            self.assertEqual(len(px.musics[i].channels[1]), 1)
 
     def test_random_tour_through_every_scene_without_crashing(self):
         app = self.app
@@ -578,8 +728,8 @@ class MenuGridTests(Base):
         self.assertEqual(menu.page_pos, 0.0)
         # flick right again wraps gently round to the very last page
         self.drag(120, 82, 152, 82, steps=4)
-        self.assertEqual((menu.page, menu.sel), (-1.0, 20))
-        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        self.assertEqual((menu.page, menu.sel), (-1.0, 44))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + (11 % 8)), px._state["log"])
         self.assertLess(menu.page_pos, 0.0)
         self.menu_snap()
         self.assertEqual(menu.page_pos, -1.0)
@@ -713,46 +863,51 @@ class MenuGridTests(Base):
         self.release()
         self.assertEqual((menu.page, menu.sel), (2.0, 8))
         self.menu_snap()
-        # 6 little dots sit in the middle of the bottom strip
+        # 12 little dots sit in the middle of the bottom strip
         n = menu.n_pages
-        self.assertEqual(n, 6)
+        self.assertEqual(n, 12)
 
         def dot_x(i):
-            return 92.5 + i * menu.DOT_GAP
+            return 120.0 - (n - 1) * menu.DOT_GAP / 2.0 + i * menu.DOT_GAP
 
+        self.assertAlmostEqual(dot_x(0), 59.5, places=5)
         self.assertAlmostEqual(dot_x(0) + dot_x(n - 1), 240.0, places=5)
+        self.assertGreater(dot_x(0), menu.ARROW_L[0] + menu.ARROW_HIT + 4.0)
+        self.assertLess(dot_x(n - 1), menu.ARROW_R[0] - menu.ARROW_HIT - 4.0)
         self.assertEqual(menu.DOT_Y, 171)
-        # tap the far-right dot to jump straight to the last page
+        # tap the far-right dot: from page 2 the short way to page 11 is backwards
         px._state["log"].clear()
-        self.tap_at(dot_x(5), menu.DOT_Y + 4)
-        self.assertEqual((menu.page, menu.sel), (5.0, 20))
-        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        self.tap_at(dot_x(11), menu.DOT_Y + 4)
+        self.assertEqual((menu.page, menu.sel), (-1.0, 44))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + (11 % 8)), px._state["log"])
         self.assertIsNone(self.app.wipe)
         self.assertEqual(self.app.scene_index, 0)
         self.menu_snap()
-        self.assertEqual(menu.page_pos, 5.0)
+        self.assertEqual(menu.page_pos, -1.0)
+        self.assertEqual(menu.page % n, 11)
         self.app.draw()
         # from the last page the shortest way back to dot 0 is forwards (a wrap)
         self.tap_at(dot_x(0), menu.DOT_Y - 5)
-        self.assertEqual((menu.page, menu.sel), (6.0, 0))
+        self.assertEqual((menu.page, menu.sel), (0.0, 0))
         self.menu_snap()
-        self.assertEqual(menu.page_pos, 6.0)
+        self.assertEqual(menu.page_pos, 0.0)
         self.assertEqual(menu.page % n, 0)
         self.app.draw()
-        # dot 3 from wrapped page 6 goes to page 9 (shows page 3: SHAPES..PUCHI)
-        self.tap_at(dot_x(3), menu.DOT_Y)
-        self.assertEqual((menu.page, menu.sel), (9.0, 12))
+        # dot 6 from page 0 jumps straight to the middle page (cards 25..28)
+        self.tap_at(dot_x(6), menu.DOT_Y)
+        self.assertEqual((menu.page, menu.sel), (6.0, 24))
         self.menu_snap()
-        self.assertEqual(menu.page_pos, 9.0)
-        self.assertEqual(menu.sel, 12)                    # SHAPES
-        # a dot band tap that lands on the active dot or far from the dots does nothing
+        self.assertEqual(menu.page_pos, 6.0)
+        self.assertEqual(menu.sel, 24)                    # KAZU
+        self.assertEqual(menu.TILES[menu.sel][0], "KAZU")
+        # a dot band tap on the active dot or far from every control does nothing
         before = (menu.page, menu.sel)
-        self.tap_at(dot_x(3) + 5.0, menu.DOT_Y + 9)       # still nearest dot 3
-        self.tap_at(60, menu.DOT_Y)                       # outside the dot strip
-        self.tap_at(menu.ARROW_L[0] + 40, menu.DOT_Y)     # gap, no control
+        self.tap_at(dot_x(6) + 5.0, menu.DOT_Y + 9)       # still nearest dot 6
+        self.tap_at(42, menu.DOT_Y)                       # outside the dot strip
+        self.tap_at(120, 8)                               # title strip
         self.assertEqual((menu.page, menu.sel), before)
         self.menu_snap()
-        self.assertEqual(menu.page_pos, 9.0)
+        self.assertEqual(menu.page_pos, 6.0)
         self.assertIsNone(self.app.wipe)
 
     def test_arrow_buttons_and_dots_do_not_start_a_page_drag(self):
@@ -773,7 +928,7 @@ class MenuGridTests(Base):
         self.menu_snap()
         self.assertEqual(menu.page_pos, 1.0)
         # pressing the far-right dot and wiggling only jumps once
-        dotx = 92.5 + 5 * menu.DOT_GAP
+        dotx = 120.0 - (menu.n_pages - 1) * menu.DOT_GAP / 2.0 + 11 * menu.DOT_GAP
         self.set_ptr(dotx, menu.DOT_Y, pressed=True, held=True)
         self.app.update()
         px._state["pressed"].discard(M)
@@ -785,11 +940,11 @@ class MenuGridTests(Base):
         self.assertEqual(self.app.scene_index, 0)
         self.release()
         self.app.update()
-        # dot 5 from page 1 is two steps the short way round (backwards, wrapping)
-        self.assertEqual((menu.page, menu.sel), (-1.0, 20))
+        # dot 11 from page 1 is two steps the short way round (backwards, wrapping)
+        self.assertEqual((menu.page, menu.sel), (-1.0, 44))
         self.menu_snap()
         self.assertEqual(menu.page_pos, -1.0)
-        self.assertEqual(self.menu.page % menu.n_pages, 5)
+        self.assertEqual(self.menu.page % menu.n_pages, 11)
 
     def test_idle_hand_hint_appears_then_any_touch_resets_it(self):
         menu = self.menu
@@ -4127,6 +4282,2683 @@ class SnowmanTests(Base):
             s.draw()
         # snow keeps falling as time passes and the scene still draws fine
         self.app.time += 1.0
+        s.draw()
+
+
+# ===========================================================================
+# KAZU (count 1..5)
+# ===========================================================================
+
+
+class KazuTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(25)
+        self.s = self.kazu
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def test_setup_and_first_tap_adds_one_friend(self):
+        s = self.s
+        self.assertEqual((s.stars, s.party_t, s.friends), (0, 0.0, []))
+        self.assertEqual(len(s.order), 5)
+        self.assertEqual(len(set(s.order)), 5)
+        for k in s.order:
+            self.assertIn(k, m.SPECIES)
+        s.draw()
+        s.update(DT, m.Inp(px=120, py=100, pressed=True))
+        self.assertEqual(len(s.friends), 1)
+        self.assertEqual(s.stars, 1)
+        self.assertEqual(s.note_i, 1)
+        self.assertEqual(s.friends[0].kind, s.order[0])
+        self.assertAlmostEqual(s.friends[0].x, s.SLOTS[0])
+        self.assertGreater(s.friends[0].happy, 0.0)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        self.assertTrue(any(p.kind == "ring" for p in s.particles))
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        self.assertEqual(s.num_t, 0.28)
+        s.draw()
+        self.tick(10)
+        self.assertAlmostEqual(s.friends[0].x, s.SLOTS[0])
+        self.assertAlmostEqual(s.friends[0].y, s.SEAT_Y)
+
+    def test_five_taps_any_key_and_party_reset(self):
+        s = self.s
+        for i in range(4):
+            s.update(DT, m.Inp(any_pressed=True))
+            self.assertEqual(len(s.friends), i + 1)
+            self.assertEqual(s.stars, i + 1)
+            self.assertIn(("play", 2, m.SND_NOTE_BASE + i), px._state["log"])
+            self.assertEqual(s.party_t, 0.0)
+            s.draw()
+        px._state["log"].clear()
+        s.update(DT, m.Inp(any_pressed=True))          # the fifth friend
+        self.assertEqual(s.stars, 5)
+        self.assertEqual(len(s.friends), 5)
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertGreater(s.friends[0].vz + s.friends[0].z, 0.0)
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 4), px._state["log"])
+        self.flush_q()
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        # taps during the party only sparkle; no sixth friend appears
+        s.update(DT, m.Inp(px=60, py=60, pressed=True))
+        self.assertEqual(len(s.friends), 5)
+        self.assertEqual(s.stars, 5)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        s.draw()
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 15 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((len(s.friends), s.stars, s.note_i), (0, 0, 0))
+        self.assertEqual(len(set(s.order)), 5)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(px=60, py=60, pressed=True))
+        self.assertEqual((len(s.friends), s.stars), (1, 1))
+
+    def test_holding_does_not_add_friends(self):
+        s = self.s
+        s.update(DT, m.Inp(px=90, py=90, pressed=True, held=True))
+        for _ in range(15):
+            s.update(DT, m.Inp(px=90, py=90, held=True))
+        self.assertEqual((len(s.friends), s.stars), (1, 1))
+        self.assertEqual(s.idle_t, 0.0)
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=60, py=60, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        for i in range(4):
+            s.update(DT, m.Inp(any_pressed=True))
+            self.tick(4)
+            s.draw()
+        self.assertEqual(s.stars, 5)
+        s.draw()
+
+
+# ===========================================================================
+# COUNT (numeral <-> cookies)
+# ===========================================================================
+
+
+class CountTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(26)
+        self.s = self.count
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def tap_plate(self, i, pressed=True, held=False, dy=0.0):
+        self.s.update(DT, m.Inp(px=self.s.PLATE_XS[i], py=self.s.PLATE_Y + dy,
+                                pressed=pressed, held=held))
+
+    def test_setup_question_and_draw(self):
+        s = self.s
+        self.assertEqual(sorted(s.counts), [1, 2, 3])
+        self.assertIn(s.target, (1, 2, 3))
+        self.assertIn(s.target, s.counts)
+        self.assertEqual((s.stars, s.party_t, s.pop_t), (0, 0.0, 0.0))
+        self.assertEqual(len(set(s.counts)), 3)
+        s.update(DT, m.Inp())
+        s.draw()
+        self.assertIsNone(s._plate_at(120.0, 40.0))
+        for i in range(3):
+            self.assertEqual(s._plate_at(s.PLATE_XS[i] + 28.0, 140.0), i)
+
+    def test_tap_correct_plate_scores_and_next_question_comes(self):
+        s = self.s
+        ci = s._correct_index()
+        self.tap_plate(ci)
+        self.assertEqual(s.stars, 1)
+        self.assertEqual(s.note_i, 1)
+        self.assertEqual(s.pop_t, s.POP_TIME)
+        self.assertGreater(s.bounce[ci], 0.0)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        self.assertTrue(any(e[0] == "play" and e[1] == 3 and e[2] in m.VOICE.values()
+                            for e in px._state["log"]))
+        self.assertTrue(any(p.kind == "ring" for p in s.particles))
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        s.draw()
+        # while the plate is still bouncing the next question waits
+        self.tap_plate(s._correct_index())
+        self.assertEqual(s.stars, 1)
+        self.tick(int(s.POP_TIME / DT) + 2)
+        self.assertEqual(s.pop_t, 0.0)
+        self.assertGreater(s.num_t, 0.0)
+        self.assertEqual(sorted(s.counts), [1, 2, 3])
+        s.draw()
+        self.tap_plate(s._correct_index())
+        self.assertEqual(s.stars, 2)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 1), px._state["log"])
+
+    def test_wrong_plate_wiggles_harmlessly_and_hint_shows(self):
+        s = self.s
+        ci = s._correct_index()
+        wi = (ci + 1) % 3
+        self.tap_plate(wi)
+        self.assertEqual(s.stars, 0)
+        self.assertEqual(s.pop_t, 0.0)
+        self.assertEqual(s.wiggle[0], wi)
+        self.assertGreater(s.wiggle[1], 0.0)
+        self.assertGreater(s.hint_t, 0.0)
+        self.assertIn(("play", 3, m.SND_PEEK), px._state["log"])
+        self.assertNotIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        s.draw()
+        self.tick(60)
+        self.assertEqual(s.wiggle[1], 0.0)
+        self.assertEqual(s.hint_t, 0.0)
+        s.draw()
+
+    def test_empty_tap_and_any_key(self):
+        s = self.s
+        s.update(DT, m.Inp(px=120.0, py=40.0, pressed=True))
+        self.assertEqual(s.stars, 0)
+        self.assertGreater(s.num_t, 0.0)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 2), px._state["log"])
+        s.update(DT, m.Inp(px=60.0, py=178.0, pressed=True))   # below the plates
+        self.assertEqual(s.stars, 0)
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 1)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.tick(int(s.POP_TIME / DT) + 2)
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 2)
+
+    def test_five_correct_party_and_reset(self):
+        s = self.s
+        for i in range(5):
+            self.tap_plate(s._correct_index())
+            if i < 4:
+                self.assertEqual(s.stars, i + 1)
+                self.tick(int(s.POP_TIME / DT) + 2)
+                s.draw()
+        self.assertEqual((s.stars, s.party_t), (5, s.PARTY_LEN))
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(18)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 5)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        s.update(DT, m.Inp(px=100.0, py=100.0, pressed=True))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.stars, s.note_i, s.pop_t), (0, 0, 0.0))
+        self.assertEqual(sorted(s.counts), [1, 2, 3])
+        s.draw()
+        self.tap_plate(s._correct_index())
+        self.assertEqual(s.stars, 1)
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=120.0, py=40.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+
+
+# ===========================================================================
+# COLOR (paint blob <-> bucket)
+# ===========================================================================
+
+
+class ColorTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(27)
+        self.s = self.color
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def tap_bucket(self, i):
+        self.s.update(DT, m.Inp(px=self.s.BUCKET_XS[i], py=self.s.BUCKET_Y - 4.0,
+                                pressed=True))
+
+    def test_setup_and_draw(self):
+        s = self.s
+        self.assertIn(s.target_idx, (0, 1, 2))
+        self.assertEqual((s.stars, s.party_t, s.pop_t), (0, 0.0, 0.0))
+        self.assertEqual(len(s.BUCKET_COLS), 3)
+        s.update(DT, m.Inp())
+        s.draw()
+        self.assertIsNone(s._bucket_at(120.0, 40.0))
+        for i in range(3):
+            self.assertEqual(s._bucket_at(s.BUCKET_XS[i] + 26.0, 140.0), i)
+
+    def test_matching_bucket_splashes_scores_and_advances(self):
+        s = self.s
+        ti = s.target_idx
+        self.tap_bucket(ti)
+        self.assertEqual(s.stars, 1)
+        self.assertEqual(s.pop_t, s.POP_TIME)
+        self.assertGreater(s.bounce[ti], 0.0)
+        self.assertIsNotNone(s.splash)
+        self.assertEqual(s.splash["col"], s.BUCKET_COLS[ti])
+        self.assertIn(("play", 3, m.SND_SPLASH), px._state["log"])
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        s.draw()
+        self.tick(int(s.POP_TIME / DT) + 2)
+        self.assertEqual(s.pop_t, 0.0)
+        self.assertGreater(s.blob_t, 0.0)
+        self.tick(12)
+        self.assertIsNone(s.splash)
+        s.draw()
+        self.tap_bucket(s.target_idx)
+        self.assertEqual(s.stars, 2)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 1), px._state["log"])
+
+    def test_wrong_bucket_wiggles_and_hints(self):
+        s = self.s
+        wi = (s.target_idx + 1) % 3
+        self.tap_bucket(wi)
+        self.assertEqual(s.stars, 0)
+        self.assertEqual(s.wiggle[0], wi)
+        self.assertGreater(s.wiggle[1], 0.0)
+        self.assertGreater(s.hint_t, 0.0)
+        self.assertIsNone(s.splash)
+        self.assertIn(("play", 3, m.SND_PEEK), px._state["log"])
+        self.assertNotIn(("play", 3, m.SND_SPLASH), px._state["log"])
+        s.draw()
+
+    def test_empty_tap_any_key_and_five_buckets_party(self):
+        s = self.s
+        s.update(DT, m.Inp(px=120.0, py=40.0, pressed=True))
+        self.assertEqual((s.stars, s.blob_t > 0.0), (0, True))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 2), px._state["log"])
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 1)
+        for i in range(1, 5):
+            self.tick(int(s.POP_TIME / DT) + 2)
+            s.update(DT, m.Inp(any_pressed=True))
+            if i < 4:
+                self.assertEqual(s.stars, i + 1)
+                self.assertEqual(s.party_t, 0.0)
+                s.draw()
+        self.assertEqual(s.stars, 5)
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(18)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 5)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual((s.stars, s.note_i, s.pop_t, s.splash), (0, 0, 0.0, None))
+        s.draw()
+        self.tap_bucket(s.target_idx)
+        self.assertEqual(s.stars, 1)
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=120.0, py=40.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+
+
+# ===========================================================================
+# LETTER (letter bubble <-> alphabet block)
+# ===========================================================================
+
+
+class LetterTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(28)
+        self.s = self.letter
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def tap_block(self, i):
+        self.s.update(DT, m.Inp(px=self.s.BLOCK_XS[i], py=self.s.BLOCK_Y,
+                                pressed=True))
+
+    def test_setup_and_draw(self):
+        s = self.s
+        self.assertEqual(sorted(s.order), [0, 1, 2])
+        self.assertIn(s.target_idx, (0, 1, 2))
+        self.assertEqual((s.stars, s.party_t), (0, 0.0))
+        s.update(DT, m.Inp())
+        s.draw()
+        self.assertIsNone(s._block_at(120.0, 46.0))
+        for i in range(3):
+            self.assertEqual(s._block_at(s.BLOCK_XS[i] + 24.0, 140.0), i)
+
+    def test_matching_block_scores_and_advances(self):
+        s = self.s
+        ci = s._correct_block()
+        self.tap_block(ci)
+        self.assertEqual(s.stars, 1)
+        self.assertEqual(s.pop_t, s.POP_TIME)
+        self.assertGreater(s.bounce[ci], 0.0)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        self.assertTrue(any(e[0] == "play" and e[1] == 3 and e[2] in m.VOICE.values()
+                            for e in px._state["log"]))
+        s.draw()
+        self.tick(int(s.POP_TIME / DT) + 2)
+        self.assertEqual(s.pop_t, 0.0)
+        self.assertEqual(sorted(s.order), [0, 1, 2])
+        s.draw()
+        self.tap_block(s._correct_block())
+        self.assertEqual(s.stars, 2)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 1), px._state["log"])
+
+    def test_wrong_block_wiggles_without_scoring(self):
+        s = self.s
+        wi = (s._correct_block() + 1) % 3
+        self.tap_block(wi)
+        self.assertEqual(s.stars, 0)
+        self.assertEqual(s.wiggle[0], wi)
+        self.assertIn(("play", 3, m.SND_PEEK), px._state["log"])
+        self.assertNotIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        s.draw()
+
+    def test_empty_tap_any_key_and_five_party(self):
+        s = self.s
+        s.update(DT, m.Inp(px=120.0, py=46.0, pressed=True))
+        self.assertEqual(s.stars, 0)
+        self.assertGreater(s.bub_t, 0.0)
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 1)
+        for i in range(1, 5):
+            self.tick(int(s.POP_TIME / DT) + 2)
+            s.update(DT, m.Inp(any_pressed=True))
+            if i < 4:
+                self.assertEqual(s.stars, i + 1)
+                self.assertEqual(s.party_t, 0.0)
+                s.draw()
+        self.assertEqual((s.stars, s.party_t), (5, s.PARTY_LEN))
+        self.flush_q(18)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 5)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual((s.stars, s.note_i), (0, 0))
+        s.draw()
+        self.tap_block(s._correct_block())
+        self.assertEqual(s.stars, 1)
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=120.0, py=46.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+
+
+# ===========================================================================
+# PINBALL
+# ===========================================================================
+
+
+class PinballTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(29)
+        self.s = self.pinball
+        px._state["log"].clear()
+
+    def tick(self, n, inp=None):
+        for _ in range(n):
+            self.s.update(DT, m.Inp() if inp is None else inp)
+
+    def place_on_bumper(self, i, vy=90.0):
+        bx, by, br, col = self.s.BUMPERS[i]
+        b = self.s.ball
+        b["x"], b["y"] = bx, by - br - self.s.BALL_R - 1.0
+        b["vx"], b["vy"] = 0.0, vy
+        self.s.bump_cool[i] = 0.0
+
+    def test_setup_and_ball_stays_in_the_table(self):
+        s = self.s
+        self.assertEqual((s.stars, s.party_t), (0, 0.0))
+        self.assertEqual(len(s.BUMPERS), 3)
+        self.assertEqual((s.ball["x"], s.ball["y"]), (120.0, 54.0))
+        s.draw()
+        self.tick(20)
+        self.assertTrue(s.LEFT_X <= s.ball["x"] <= s.RIGHT_X, s.ball["x"])
+        self.assertTrue(s.TOP_Y <= s.ball["y"] <= s.BOTTOM_Y + 8.0, s.ball["y"])
+        s.draw()
+
+    def test_bumper_hit_boings_reflects_scores_and_cools_down(self):
+        s = self.s
+        self.place_on_bumper(0)
+        self.tick(2)
+        self.assertEqual(s.stars, 1)
+        self.assertEqual(s.note_i, 1)
+        self.assertLess(s.ball["vy"], 0.0)            # bounced back up
+        self.assertGreater(s.bump_hit[0], 0.0)
+        self.assertGreater(s.bump_cool[0], 0.0)
+        self.assertIn(("play", 3, m.SND_BOING), px._state["log"])
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertTrue(any(p.kind == "ring" for p in s.particles))
+        s.draw()
+        # the cooldown stops one touch from scoring twice
+        b = s.ball
+        bx, by, br, col = s.BUMPERS[0]
+        b["x"], b["y"], b["vx"], b["vy"] = bx, by - br - s.BALL_R, 0.0, 40.0
+        self.tick(3)
+        self.assertEqual(s.stars, 1)
+        # each of the other bumpers can score too
+        self.place_on_bumper(1)
+        self.tick(2)
+        self.assertEqual(s.stars, 2)
+        self.place_on_bumper(2)
+        self.tick(2)
+        self.assertEqual(s.stars, 3)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 2), px._state["log"])
+
+    def test_flipper_tap_kicks_a_low_ball_up(self):
+        s = self.s
+        b = s.ball
+        b["x"], b["y"], b["vx"], b["vy"] = 90.0, 150.0, 0.0, 40.0
+        s.update(DT, m.Inp(px=80.0, py=100.0, pressed=True))
+        self.assertEqual(s.flip_t, 0.18)
+        self.assertLess(b["vy"], -120.0)
+        self.assertGreater(b["vx"], 20.0)
+        self.assertIn(("play", 3, m.SND_BOING), px._state["log"])
+        s.draw()
+        # tapping while the ball is high only flaps the flipper
+        px._state["log"].clear()
+        b["x"], b["y"], b["vx"], b["vy"] = 120.0, 80.0, 0.0, 30.0
+        s.update(DT, m.Inp(px=120.0, py=100.0, pressed=True))
+        self.assertGreater(b["vy"], 0.0)
+        self.assertIn(("play", 3, m.SND_TOK), px._state["log"])
+        # any key also flaps and saves a low ball
+        b["x"], b["y"], b["vx"], b["vy"] = 150.0, 152.0, 0.0, 50.0
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertLess(b["vy"], -120.0)
+        self.assertLess(b["vx"], -20.0)
+
+    def test_ball_drains_and_comes_back_from_the_top(self):
+        s = self.s
+        b = s.ball
+        b["x"], b["y"], b["vx"], b["vy"] = 120.0, 172.0, 0.0, 80.0
+        self.tick(3)
+        self.assertLess(b["y"], 64.0)
+        self.assertTrue(96.0 <= b["x"] <= 144.0)
+        self.assertEqual(s.stars, 0)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+
+    def test_six_hits_party_and_reset(self):
+        s = self.s
+        for i in range(6):
+            self.place_on_bumper(i % 3)
+            self.tick(2)
+            if i < 5:
+                self.assertEqual(s.stars, i + 1)
+                self.assertEqual(s.party_t, 0.0)
+                s.draw()
+        self.assertEqual(s.stars, 6)
+        self.assertGreater(s.party_t, 0.0)
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q()
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        self.tick(3)
+        s.draw()
+        # bumping during the party never adds stars
+        self.place_on_bumper(0)
+        self.tick(2)
+        self.assertEqual(s.stars, 6)
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.stars, s.note_i), (0, 0))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        self.place_on_bumper(0)
+        self.tick(2)
+        self.assertEqual(s.stars, 1)
+
+    def test_long_play_and_idle_hint_draw_smoke(self):
+        s = self.s
+        for k in range(240):
+            inp = m.Inp(any_pressed=True) if k % 11 == 0 else m.Inp()
+            s.update(DT, inp)
+            if k % 10 == 0:
+                s.draw()
+            self.assertTrue(s.LEFT_X - 1 <= s.ball["x"] <= s.RIGHT_X + 1)
+            self.assertTrue(s.TOP_Y - 1 <= s.ball["y"] <= s.BOTTOM_Y + 10.0)
+        s.party_t = 0.0
+        s.idle_t = s.HINT_DELAY + 0.1
+        s.ball["x"], s.ball["y"], s.ball["vx"], s.ball["vy"] = 120.0, 140.0, 0.0, 0.0
+        s.draw()
+
+
+# ===========================================================================
+# CATCH (falling fruit)
+# ===========================================================================
+
+
+class CatchTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(30)
+        self.s = self.catch
+        px._state["log"].clear()
+
+    def tick(self, n, inp=None):
+        for _ in range(n):
+            self.s.update(DT, m.Inp() if inp is None else inp)
+
+    def test_setup_spawns_falling_fruit(self):
+        s = self.s
+        self.assertEqual((s.stars, s.party_t, s.fruits), (0, 0.0, []))
+        self.assertEqual((s.basket_x, s.target_x), (120.0, 120.0))
+        s.draw()
+        self.tick(30)
+        self.assertGreaterEqual(len(s.fruits), 1)
+        for f in s.fruits:
+            self.assertIn(f["kind"], s.FRUIT_COLS)
+            self.assertTrue(12.0 <= f["x"] <= 228.0)
+            self.assertGreater(f["y"], 24.0)
+        s.draw()
+
+    def test_drag_basket_catches_fruit_and_scores(self):
+        s = self.s
+        s.spawn_t = 9.0
+        s.fruits = [{"x": 100.0, "y": 130.0, "vy": 50.0, "kind": "apple", "ph": 0.0}]
+        s.update(DT, m.Inp(px=100.0, py=150.0, pressed=True, held=True))
+        self.assertEqual(s.target_x, 100.0)
+        self.assertLess(s.basket_x, 120.0)
+        self.assertEqual(s.stars, 0)
+        for _ in range(12):
+            if s.stars:
+                break
+            s.update(DT, m.Inp(px=104.0, py=150.0, held=True))
+        self.assertEqual(s.stars, 1)
+        self.assertEqual(s.note_i, 1)
+        self.assertEqual(s.fruits, [])
+        self.assertGreater(s.catch_flash, 0.0)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_TOK), px._state["log"])
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        s.draw()
+
+    def test_missed_fruit_is_completely_harmless(self):
+        s = self.s
+        s.spawn_t = 9.0
+        s.fruits = [{"x": 222.0, "y": 136.0, "vy": 60.0, "kind": "pear", "ph": 0.0}]
+        self.tick(20)
+        self.assertEqual(s.stars, 0)
+        self.assertEqual(s.fruits, [])
+        self.assertEqual(s.party_t, 0.0)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+
+    def test_any_key_aims_at_the_lowest_fruit(self):
+        s = self.s
+        s.spawn_t = 9.0
+        s.fruits = [{"x": 60.0, "y": 118.0, "vy": 0.0, "kind": "apple", "ph": 0.0},
+                    {"x": 180.0, "y": 138.0, "vy": 0.0, "kind": "plum", "ph": 0.0}]
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.target_x, 180.0)
+        self.tick(3)
+        self.assertEqual(s.stars, 1)
+        self.assertEqual([f["kind"] for f in s.fruits], ["apple"])
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        s.draw()
+
+    def test_six_catches_party_and_reset(self):
+        s = self.s
+        s.spawn_t = 99.0
+        for i in range(6):
+            s.fruits = [{"x": s.basket_x, "y": 137.5, "vy": 20.0,
+                         "kind": "star", "ph": 0.0}]
+            self.tick(2)
+            if i < 5:
+                self.assertEqual(s.stars, i + 1)
+                self.assertEqual(s.party_t, 0.0)
+                s.draw()
+        self.assertEqual(s.stars, 6)
+        self.assertGreater(s.party_t, 0.0)
+        self.assertLessEqual(s.party_t, s.PARTY_LEN)
+        self.assertEqual(s.fruits, [])
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(18)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 6)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + (6 % 8)), px._state["log"])
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual((s.stars, s.note_i, s.fruits), (0, 0, []))
+        self.assertEqual(s.spawn_t, 0.55)
+        s.draw()
+        s.fruits = [{"x": s.basket_x, "y": 137.5, "vy": 20.0, "kind": "apple", "ph": 0.0}]
+        self.tick(2)
+        self.assertEqual(s.stars, 1)
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        s.spawn_t = 99.0
+        s.fruits = [{"x": 120.0, "y": 90.0, "vy": 0.0, "kind": "apple", "ph": 0.0}]
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 25 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=130.0, py=150.0, pressed=True, held=True))
+        self.assertLess(s.idle_t, 0.1)
+        s.draw()
+
+
+# ===========================================================================
+# ICE (falling scoops onto a cone)
+# ===========================================================================
+
+
+class IceTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(31)
+        self.s = self.ice
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def test_drop_falls_and_lands_with_a_note(self):
+        s = self.s
+        self.assertEqual((s.stars, s.scoops, s.falling), (0, [], None))
+        s.draw()
+        s.update(DT, m.Inp(px=120.0, py=100.0, pressed=True))
+        self.assertIsNotNone(s.falling)
+        self.assertEqual((s.falling["i"], s.falling["col"]), (0, s.COLS[0]))
+        self.assertEqual(s.stars, 0)
+        self.assertIn(("play", 3, m.SND_SWOOSH), px._state["log"])
+        s.draw()
+        self.tick(int(s.DROP_TIME / DT) + 2)
+        self.assertIsNone(s.falling)
+        self.assertEqual(len(s.scoops), 1)
+        self.assertEqual(s.stars, 1)
+        self.assertEqual(s.note_i, 1)
+        self.assertIsNone(s.falling)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_BOING), px._state["log"])
+        self.assertTrue(any(p.kind == "ring" for p in s.particles))
+        s.draw()
+        s.update(DT, m.Inp(px=120.0, py=100.0, pressed=True))
+        self.assertEqual(s.falling["i"], 1)
+        self.assertEqual(s.falling["col"], s.COLS[1])
+
+    def test_taps_while_a_scoop_is_falling_only_sparkle(self):
+        s = self.s
+        s.update(DT, m.Inp(any_pressed=True))
+        f = s.falling
+        self.tick(3)
+        s.update(DT, m.Inp(px=60.0, py=60.0, pressed=True))
+        self.assertIs(s.falling, f)
+        self.assertEqual(s.stars, 0)
+        self.tick(int(s.DROP_TIME / DT) + 3)
+        self.assertEqual((len(s.scoops), s.stars), (1, 1))
+
+    def test_five_scoops_party_cherry_and_reset(self):
+        s = self.s
+        for i in range(5):
+            s.update(DT, m.Inp(any_pressed=True))
+            self.tick(int(s.DROP_TIME / DT) + 2)
+            if i < 4:
+                self.assertEqual(s.stars, i + 1)
+                self.assertEqual(len(s.scoops), i + 1)
+                self.assertEqual(s.party_t, 0.0)
+                s.draw()
+        self.assertEqual(s.stars, 5)
+        self.assertEqual(len(s.scoops), 5)
+        self.assertGreater(s.party_t, 0.0)
+        self.assertLessEqual(s.party_t, s.PARTY_LEN)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 4), px._state["log"])
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(18)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertEqual(s.stars, 5)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual((s.stars, s.note_i, s.scoops, s.falling), (0, 0, [], None))
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.falling["i"], 0)
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.2) / DT)):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        s.draw()
+        self.tick(14)
+        s.draw()
+
+
+# ===========================================================================
+# PIZZA (falling toppings)
+# ===========================================================================
+
+
+class PizzaTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(32)
+        self.s = self.pizza
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def test_topping_drops_lands_and_scores(self):
+        s = self.s
+        self.assertEqual((s.stars, s.placed, s.falling), (0, [], None))
+        s.draw()
+        s.update(DT, m.Inp(px=120.0, py=100.0, pressed=True))
+        f = s.falling
+        self.assertIsNotNone(f)
+        self.assertEqual((f["i"], f["kind"]), (0, s.TOPPINGS[0]))
+        self.assertLessEqual(math.hypot(f["x"] - s.CX, f["ty"] - s.CY), 22.0)
+        self.assertIn(("play", 3, m.SND_SWOOSH), px._state["log"])
+        s.draw()
+        self.tick(int(s.DROP_TIME / DT) + 2)
+        self.assertIsNone(s.falling)
+        self.assertEqual(len(s.placed), 1)
+        self.assertEqual(s.placed[0]["kind"], "tomato")
+        self.assertEqual(s.stars, 1)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_TOK), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.falling["kind"], s.TOPPINGS[1])
+
+    def test_taps_while_topping_falls_only_sparkle(self):
+        s = self.s
+        s.update(DT, m.Inp(px=120.0, py=90.0, pressed=True))
+        f = s.falling
+        self.tick(3)
+        s.update(DT, m.Inp(px=60.0, py=60.0, pressed=True))
+        self.assertIs(s.falling, f)
+        self.assertEqual(s.stars, 0)
+        self.tick(int(s.DROP_TIME / DT) + 3)
+        self.assertEqual(len(s.placed), 1)
+
+    def test_six_toppings_party_then_fresh_pizza(self):
+        s = self.s
+        for i in range(6):
+            s.update(DT, m.Inp(any_pressed=True))
+            self.tick(int(s.DROP_TIME / DT) + 2)
+            if i < 5:
+                self.assertEqual(s.stars, i + 1)
+                self.assertEqual(s.party_t, 0.0)
+                s.draw()
+        self.assertEqual(s.stars, 6)
+        self.assertEqual(len(s.placed), 6)
+        self.assertGreater(s.party_t, 0.0)
+        self.assertLessEqual(s.party_t, s.PARTY_LEN)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(16)
+        self.assertIn(("play", 3, m.SND_BELL), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 6)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 6), px._state["log"])
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual((s.stars, s.note_i, s.placed, s.falling), (0, 0, [], None))
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.falling["kind"], s.TOPPINGS[0])
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.2) / DT)):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        s.draw()
+        self.tick(14)
+        s.draw()
+
+
+# ===========================================================================
+# BOWLING
+# ===========================================================================
+
+
+class BowlingTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(33)
+        self.s = self.bowling
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def roll_until_hit(self):
+        s = self.s
+        for _ in range(30):
+            s.update(DT, m.Inp())
+            if s.state == "hit":
+                return
+        self.fail("ball never reached the pins")
+
+    def test_setup_and_draw(self):
+        s = self.s
+        self.assertEqual((s.state, s.stars, s.party_t), ("ready", 0, 0.0))
+        self.assertEqual(len(s.pins), 6)
+        self.assertFalse(any(p["down"] for p in s.pins))
+        self.assertEqual((s.ball_x, s.ball_y), (120.0, 160.0))
+        s.update(DT, m.Inp())
+        s.draw()
+
+    def test_roll_hits_pins_scores_and_pins_reset(self):
+        s = self.s
+        s.update(DT, m.Inp(px=120.0, py=90.0, pressed=True))
+        self.assertEqual(s.state, "roll")
+        self.assertIn(("play", 3, m.SND_ROLL), px._state["log"])
+        aim = s.aim
+        # a second tap while rolling does not restart the roll
+        s.update(DT, m.Inp(px=60.0, py=60.0, pressed=True))
+        self.assertEqual((s.state, s.aim), ("roll", aim))
+        self.assertEqual(s.stars, 0)
+        s.draw()
+        self.roll_until_hit()
+        self.assertEqual(s.stars, 1)
+        self.assertEqual(s.note_i, 1)
+        self.assertTrue(all(p["down"] for p in s.pins))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_TOK), px._state["log"])
+        self.flush_q(5)
+        self.assertIn(("play", 3, m.SND_BELL), px._state["log"])
+        s.draw()
+        # hits during the knock-down animation do not score again
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual((s.state, s.stars), ("hit", 1))
+        self.tick(int(s.HIT_TIME / DT) + 3)
+        self.assertEqual((s.state, s.stars), ("ready", 1))
+        self.assertFalse(any(p["down"] for p in s.pins))
+        for p in s.pins:
+            self.assertEqual((p["x"], p["y"]), (p["hx"], p["hy"]))
+        self.assertEqual((s.ball_x, s.ball_y), (120.0, 160.0))
+        s.draw()
+
+    def test_five_rolls_party_and_reset(self):
+        s = self.s
+        for i in range(5):
+            s.update(DT, m.Inp(any_pressed=True))
+            self.assertEqual(s.state, "roll")
+            self.roll_until_hit()
+            if i < 4:
+                self.assertEqual(s.stars, i + 1)
+                self.assertEqual(s.party_t, 0.0)
+                self.tick(int(s.HIT_TIME / DT) + 3)
+                self.assertEqual(s.state, "ready")
+                s.draw()
+        self.assertEqual(s.stars, 5)
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(16)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 5)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + (5 % 8)), px._state["log"])
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        for k in range(100):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.state, s.stars, s.note_i), ("ready", 0, 0))
+        self.assertFalse(any(p["down"] for p in s.pins))
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.state, "roll")
+        self.roll_until_hit()
+        self.assertEqual(s.stars, 1)
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 25 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        for k in range(30):
+            s.update(DT, m.Inp())
+            if k % 5 == 0:
+                s.draw()
+
+
+# ===========================================================================
+# DOMINO
+# ===========================================================================
+
+
+class DominoTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(34)
+        self.s = self.domino
+        px._state["log"].clear()
+
+    def run_until(self, cond, n=90):
+        s = self.s
+        for _ in range(n):
+            s.update(DT, m.Inp())
+            if cond():
+                return True
+            self.s.draw()
+        return False
+
+    def test_setup_and_first_tip_starts_the_wave(self):
+        s = self.s
+        self.assertEqual((s.stars, s.party_t, s.wave, s.rest_t), (0, 0.0, -1.0, 0.0))
+        self.assertEqual(len(s.xs), s.N)
+        self.assertEqual(s._tilt(0), 0.0)
+        s.draw()
+        s.update(DT, m.Inp(px=120.0, py=80.0, pressed=True))
+        self.assertEqual(s.wave, 0.0)
+        self.assertIn(("play", 3, m.SND_TOK), px._state["log"])
+        self.assertEqual(s.stars, 0)
+        for _ in range(6):
+            s.update(DT, m.Inp())
+        self.assertGreater(s.wave, 0.0)
+        self.assertGreater(s._tilt(0), 0.0)
+        self.assertEqual(s._tilt(s.N - 1), 0.0)       # the wave has not arrived yet
+        s.draw()
+
+    def test_chain_completion_scores_then_dominoes_stand_again(self):
+        s = self.s
+        s.update(DT, m.Inp(any_pressed=True))
+        # taps mid-wave never restart it or open anything
+        wave_before = s.wave
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertGreater(s.wave, wave_before)
+        self.assertTrue(self.run_until(lambda: s.stars == 1))
+        self.assertEqual(s._tilt(s.N - 1), 1.0)
+        self.assertEqual(s.note_i, 1)
+        self.assertEqual(s.rest_t, s.REST_T)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        s.draw()
+        # during the short rest taps only sparkle
+        px._state["log"].clear()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        self.assertEqual(s.stars, 1)
+        self.assertEqual(s.wave >= 0.0, True)
+        self.assertTrue(self.run_until(lambda: s.rest_t == 0.0))
+        self.assertEqual(s.wave, -1.0)
+        self.assertEqual(s._tilt(0), 0.0)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.wave, 0.0)
+
+    def test_five_waves_party_and_reset(self):
+        s = self.s
+        for i in range(4):
+            self.assertEqual(s.wave, -1.0)
+            s.update(DT, m.Inp(any_pressed=True))
+            self.assertTrue(self.run_until(lambda: s.rest_t > 0.0))
+            self.assertEqual(s.stars, i + 1)
+            self.assertTrue(self.run_until(lambda: s.wave < 0.0))
+            s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertTrue(self.run_until(lambda: s.party_t > 0.0))
+        self.assertEqual(s.stars, 5)
+        self.assertGreater(s.party_t, 0.0)
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(16)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 5)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + (5 % 8)), px._state["log"])
+        self.assertTrue(self.run_until(lambda: s.party_t == 0.0))
+        self.assertEqual((s.stars, s.note_i, s.wave, s.rest_t), (0, 0, -1.0, 0.0))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.wave, 0.0)
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 25 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        self.assertEqual(s.wave, 0.0)
+
+
+# ===========================================================================
+# FROG (hop across the lily pads)
+# ===========================================================================
+
+
+class FrogTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(35)
+        self.s = self.frog
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def hop_and_land(self):
+        s = self.s
+        for _ in range(30):
+            s.update(DT, m.Inp())
+            if s.hop is None:
+                return
+        self.fail("Kero never landed")
+
+    def test_setup_and_first_hop_scores_with_a_splash(self):
+        s = self.s
+        self.assertEqual((s.pad_i, s.stars, s.hop, s.party_t), (0, 0, None, 0.0))
+        self.assertEqual(len(s.PADS), 6)
+        self.assertEqual(s.kero.kind, "kero")
+        s.update(DT, m.Inp())
+        self.assertAlmostEqual(s.kero.x, s.PADS[0][0])
+        self.assertAlmostEqual(s.kero.y, s.PADS[0][1] - 8.0)
+        s.draw()
+        s.update(DT, m.Inp(px=120.0, py=80.0, pressed=True))
+        self.assertIsNotNone(s.hop)
+        self.assertIn(("play", 3, m.SND_BOING), px._state["log"])
+        self.assertEqual(s.stars, 0)
+        self.tick(4)
+        self.assertGreater(s.kero.x, s.PADS[0][0])
+        self.assertLess(s.kero.x, s.PADS[1][0])
+        self.assertLess(s.kero.y, s.PADS[0][1] - 8.0)      # up in the air
+        # another tap in mid-air does nothing to the hop
+        hop_before = dict(s.hop)
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.hop["to"], hop_before["to"])
+        self.assertEqual(s.hop["from"], hop_before["from"])
+        s.draw()
+        self.hop_and_land()
+        self.assertEqual((s.pad_i, s.stars, s.note_i), (1, 1, 1))
+        self.assertAlmostEqual(s.kero.x, s.PADS[1][0])
+        self.assertAlmostEqual(s.kero.y, s.PADS[1][1] - 8.0)
+        self.assertIn(("play", 3, m.SND_SPLASH), px._state["log"])
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        s.draw()
+        # a tap on the last pad after arrival just sparkles
+        s.pad_i = len(s.PADS) - 1
+        s.update(DT, m.Inp(px=60.0, py=60.0, pressed=True))
+        self.assertIsNone(s.hop)
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+
+    def test_any_key_five_hops_party_and_reset(self):
+        s = self.s
+        for i in range(4):
+            s.update(DT, m.Inp(any_pressed=True))
+            self.hop_and_land()
+            self.assertEqual((s.pad_i, s.stars), (i + 1, i + 1))
+            self.assertEqual(s.party_t, 0.0)
+            self.assertIn(("play", 2, m.SND_NOTE_BASE + i), px._state["log"])
+            s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.hop_and_land()
+        self.assertEqual((s.pad_i, s.stars), (5, 5))
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(16)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        zs = []
+        for _ in range(14):
+            s.update(DT, m.Inp())
+            zs.append(s.kero.z)
+            s.draw()
+        self.assertGreater(max(zs), 5.0)
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 5)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.pad_i, s.stars, s.note_i, s.hop), (0, 0, 0, None))
+        self.assertAlmostEqual(s.kero.x, s.PADS[0][0])
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIsNotNone(s.hop)
+        self.assertEqual(s.hop["to"], 1)
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 25 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        self.tick(5)
+        s.draw()
+        self.hop_and_land()
+        s.draw()
+
+
+# ===========================================================================
+# EGG (hatching)
+# ===========================================================================
+
+
+class EggTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(36)
+        self.s = self.egg
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def hatch(self, egg):
+        s = self.s
+        s.update(DT, m.Inp(px=egg["x"], py=egg["y"] - 2.0, pressed=True))
+        self.assertEqual(egg["state"], "crack")
+        for _ in range(30):
+            s.update(DT, m.Inp())
+            if egg["state"] == "hatched":
+                return
+        self.fail("egg never hatched")
+
+    def test_setup_three_whole_eggs_in_the_nest(self):
+        s = self.s
+        self.assertEqual(len(s.eggs), 3)
+        self.assertTrue(all(e["state"] == "whole" for e in s.eggs))
+        self.assertTrue(all(e["baby"] is None for e in s.eggs))
+        self.assertEqual(len(set(e["kind"] for e in s.eggs)), 3)
+        self.assertEqual(len(set(e["col"] for e in s.eggs)), 3)
+        self.assertEqual((s.stars, s.party_t), (0, 0.0))
+        s.draw()
+
+    def test_tap_cracks_then_hatches_a_baby_with_voice(self):
+        s = self.s
+        egg = s.eggs[2]
+        s.update(DT, m.Inp(px=egg["x"] + 8.0, py=egg["y"] + 6.0, pressed=True))
+        self.assertEqual(egg["state"], "crack")
+        self.assertEqual(s.stars, 0)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        self.tick(4)
+        self.assertEqual(egg["state"], "crack")
+        self.assertIsNone(egg["baby"])
+        s.draw()
+        self.tick(int(s.CRACK_TIME / DT) + 3)
+        self.assertEqual(egg["state"], "hatched")
+        self.assertIsNotNone(egg["baby"])
+        self.assertEqual(egg["baby"].kind, egg["kind"])
+        self.assertEqual((s.stars, s.note_i, s.cracked), (1, 1, 1))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertGreaterEqual(px._state["log"].count(("play", 3, m.SND_POP)), 2)
+        self.flush_q(6)
+        self.assertIn(("play", 3, m.VOICE[egg["kind"]]), px._state["log"])
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        self.assertGreater(egg["baby"].z, 3.0)            # the baby hops for joy
+        self.assertEqual((egg["baby"].x, egg["baby"].y), (egg["x"], egg["y"] - 2.0))
+        s.draw()
+
+    def test_tap_elsewhere_and_any_key_hatch_the_next_egg(self):
+        s = self.s
+        s.update(DT, m.Inp(px=20.0, py=40.0, pressed=True))
+        self.assertEqual([e["state"] for e in s.eggs], ["crack", "whole", "whole"])
+        self.tick(int(s.CRACK_TIME / DT) + 3)
+        self.assertEqual([e["state"] for e in s.eggs], ["hatched", "whole", "whole"])
+        self.assertEqual(s.stars, 1)
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual([e["state"] for e in s.eggs], ["hatched", "crack", "whole"])
+        self.tick(int(s.CRACK_TIME / DT) + 3)
+        self.assertEqual((s.stars, s.eggs[1]["state"]), (2, "hatched"))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 1), px._state["log"])
+        s.draw()
+
+    def test_all_three_hatched_party_and_new_eggs(self):
+        s = self.s
+        self.hatch(s.eggs[0])
+        self.assertEqual((s.stars, s.party_t), (1, 0.0))
+        s.draw()
+        self.hatch(s.eggs[1])
+        self.assertEqual((s.stars, s.party_t), (2, 0.0))
+        s.draw()
+        self.hatch(s.eggs[2])
+        self.assertEqual(s.stars, 3)
+        self.assertGreater(s.party_t, 0.0)
+        self.assertLessEqual(s.party_t, s.PARTY_LEN)
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(16)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertEqual(s.stars, 3)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 3), px._state["log"])
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.stars, s.note_i, s.cracked), (0, 0, 0))
+        self.assertTrue(all(e["state"] == "whole" for e in s.eggs))
+        self.assertTrue(all(e["baby"] is None for e in s.eggs))
+        self.assertEqual(s.creatures, [])
+        self.assertEqual(len(set(e["kind"] for e in s.eggs)), 3)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        self.hatch(s.eggs[1])
+        self.assertEqual(s.stars, 1)
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 25 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=120.0, py=60.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        self.tick(5)
+        s.draw()
+        self.tick(10)
+        s.draw()
+
+
+# ===========================================================================
+# TEETH (tooth brushing)
+# ===========================================================================
+
+
+class TeethTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(37)
+        self.s = self.teeth
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def test_setup_six_spots_and_draw(self):
+        s = self.s
+        self.assertEqual(len(s.spots), 6)
+        self.assertEqual(len(set(sp["slot"] for sp in s.spots)), 6)
+        for sp in s.spots:
+            self.assertTrue(0 <= sp["slot"] < 8)
+            self.assertGreater(sp["x"], 80.0)
+            self.assertLess(sp["x"], 160.0)
+        self.assertEqual((s.stars, s.party_t), (0, 0.0))
+        s.update(DT, m.Inp())
+        s.draw()
+
+    def test_drag_brush_cleans_spots_and_scores(self):
+        s = self.s
+        sp = s.spots[0]
+        s.update(DT, m.Inp(px=sp["x"], py=sp["y"], pressed=True, held=True))
+        self.assertEqual(len(s.spots), 5)
+        self.assertEqual(s.stars, 1)
+        self.assertEqual(s.note_i, 1)
+        self.assertGreater(s.brush_t, 0.0)
+        self.assertEqual(s.brush, (sp["x"], sp["y"]))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        s.draw()
+        # holding the brush far from any spot does nothing
+        s.update(DT, m.Inp(px=12.0, py=60.0, held=True))
+        self.assertEqual((len(s.spots), s.stars), (5, 1))
+        # sliding onto the next spot cleans it too
+        sp2 = s.spots[0]
+        s.update(DT, m.Inp(px=sp2["x"] + 6.0, py=sp2["y"] - 6.0, held=True))
+        self.assertEqual((len(s.spots), s.stars), (4, 2))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 1), px._state["log"])
+        s.draw()
+
+    def test_brush_away_or_empty_tap_just_rings(self):
+        s = self.s
+        s.update(DT, m.Inp(px=12.0, py=60.0, pressed=True, held=True))
+        self.assertEqual((len(s.spots), s.stars), (6, 0))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        self.assertTrue(any(p.kind == "ring" for p in s.particles))
+        self.tick(10)
+        s.draw()
+
+    def test_any_key_brushes_a_spot_with_the_magic_brush(self):
+        s = self.s
+        before = [(sp["x"], sp["y"]) for sp in s.spots]
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual((len(s.spots), s.stars), (5, 1))
+        self.assertIsNotNone(s.flash)
+        flash_xy = (s.flash["x"], s.flash["y"])
+        self.assertIn(flash_xy, before)
+        self.assertNotIn(flash_xy, [(sp["x"], sp["y"]) for sp in s.spots])
+        self.assertEqual(s.brush, flash_xy)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        s.draw()
+        self.tick(10)
+        self.assertIsNone(s.flash)
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 2)
+
+    def test_six_cleaned_party_and_fresh_spots(self):
+        s = self.s
+        for i in range(6):
+            sp = s.spots[0]
+            s.update(DT, m.Inp(px=sp["x"], py=sp["y"], pressed=True))
+            self.assertEqual(s.stars, i + 1)
+            if i < 5:
+                self.assertEqual(s.party_t, 0.0)
+                self.tick(2)
+                s.draw()
+        self.assertEqual(s.spots, [])
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(16)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 6)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 6), px._state["log"])
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.stars, s.note_i, len(s.spots)), (0, 0, 6))
+        self.assertEqual(len(set(sp["slot"] for sp in s.spots)), 6)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        sp = s.spots[0]
+        s.update(DT, m.Inp(px=sp["x"], py=sp["y"], pressed=True))
+        self.assertEqual(s.stars, 1)
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 25 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        sp = s.spots[0]
+        s.update(DT, m.Inp(px=sp["x"], py=sp["y"], pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        s.update(DT, m.Inp(px=sp["x"], py=sp["y"], held=True))
+        s.draw()
+
+
+# ===========================================================================
+# FISHING
+# ===========================================================================
+
+
+class FishingTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(38)
+        self.s = self.fishing
+        px._state["log"].clear()
+
+    def advance_to(self, state, n=50):
+        s = self.s
+        for _ in range(n):
+            if s.state == state:
+                return
+            s.update(DT, m.Inp())
+        self.fail("never reached state %s (stuck in %s)" % (state, s.state))
+
+    def catch_one(self, inp):
+        s = self.s
+        s.update(DT, inp)
+        self.assertEqual(s.state, "cast")
+        self.advance_to("wait")
+        self.advance_to("hunt")
+        self.advance_to("ready")
+
+    def test_setup_and_cast_wait_hunt_catch_cycle(self):
+        s = self.s
+        self.assertEqual((s.state, s.stars, s.party_t, s.fish), ("ready", 0, 0.0, None))
+        self.assertEqual(s.puni.kind, "puni")
+        s.update(DT, m.Inp())
+        s.draw()
+        s.update(DT, m.Inp(px=60.0, py=60.0, pressed=True))
+        self.assertEqual(s.state, "cast")
+        self.assertIn(("play", 3, m.SND_SWOOSH), px._state["log"])
+        self.assertTrue(s.POOL[0] <= s.target[0] <= s.POOL[1])
+        self.assertTrue(s.POOL[2] <= s.target[1] <= s.POOL[3])
+        self.assertEqual(s.stars, 0)
+        self.advance_to("wait")
+        self.assertIn(("play", 3, m.SND_WATER), px._state["log"])
+        self.assertEqual((s.bobber[0], s.bobber[1]), s.target)
+        self.assertEqual(s.stars, 0)
+        self.advance_to("hunt")
+        self.assertEqual(s.stars, 1)
+        self.assertEqual(s.note_i, 1)
+        self.assertEqual(s.fish["col"], s.FISH_COLS[0])
+        self.assertIn(("play", 3, m.SND_SPLASH), px._state["log"])
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        s.draw()
+        # extra taps while the fish flies only sparkle
+        s.update(DT, m.Inp(px=120.0, py=80.0, pressed=True))
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual((s.state, s.stars), ("hunt", 1))
+        self.advance_to("ready")
+        self.assertIsNone(s.fish)
+        self.assertEqual(s.stars, 1)
+        self.assertIn(("play", 3, m.SND_TOK), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.state, "cast")
+
+    def test_five_catches_party_and_reset(self):
+        s = self.s
+        for i in range(4):
+            self.catch_one(m.Inp(any_pressed=True))
+            self.assertEqual(s.stars, i + 1)
+            self.assertEqual(s.state, "ready")
+            self.assertEqual(s.party_t, 0.0)
+            self.assertIn(("play", 2, m.SND_NOTE_BASE + i), px._state["log"])
+            s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.advance_to("wait")
+        self.advance_to("hunt")
+        self.assertEqual(s.stars, 5)
+        self.assertEqual(s.fish["col"], s.FISH_COLS[4])
+        self.advance_to("ready")
+        self.assertEqual(s.stars, 5)
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertIsNone(s.fish)
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(18)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertEqual(s.stars, 5)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.state, s.stars, s.note_i, s.fish), ("ready", 0, 0, None))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.state, "cast")
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 30 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        for k in range(40):
+            s.update(DT, m.Inp())
+            if k % 5 == 0:
+                s.draw()
+        s.draw()
+
+
+# ===========================================================================
+# STARS (light the garland)
+# ===========================================================================
+
+
+class StarsTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(39)
+        self.s = self.stars_game
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def test_each_tap_lights_the_next_star(self):
+        s = self.s
+        self.assertEqual((s.lit, s.stars, s.party_t), (0, 0, 0.0))
+        self.assertEqual(len(s.POINTS), 5)
+        s.update(DT, m.Inp())
+        s.draw()
+        s.update(DT, m.Inp(px=60.0, py=60.0, pressed=True))
+        self.assertEqual((s.lit, s.stars, s.note_i), (1, 1, 1))
+        self.assertGreater(s.star_t[0], 0.0)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        self.assertTrue(any(p.kind == "ring" for p in s.particles))
+        self.assertEqual(s.star_t[1], 0.0)
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual((s.lit, s.stars), (2, 2))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 1), px._state["log"])
+        s.draw()
+
+    def test_five_stars_party_shooting_star_and_reset(self):
+        s = self.s
+        for i in range(4):
+            s.update(DT, m.Inp(any_pressed=True))
+            self.assertEqual((s.lit, s.stars), (i + 1, i + 1))
+            self.assertEqual(s.party_t, 0.0)
+            self.tick(3)
+            s.draw()
+        px._state["log"].clear()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual((s.lit, s.stars), (5, 5))
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 4), px._state["log"])
+        self.flush_q(16)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        # during the party: taps sparkle, any key plays notes, the shooting star sparkles
+        s.update(DT, m.Inp(px=70.0, py=70.0, pressed=True))
+        self.assertEqual((s.lit, s.stars), (5, 5))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        self.assertTrue(any(p.kind == "star" for p in s.particles))
+        s.draw()
+        for k in range(100):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.lit, s.stars, s.note_i), (0, 0, 0))
+        self.assertEqual(s.star_t, [0.0] * 5)
+        self.assertLessEqual(s.puni.happy, 0.0)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual((s.lit, s.stars), (1, 1))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 30 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=60.0, py=60.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        self.tick(5)
+        s.draw()
+
+
+# ===========================================================================
+# RAINBOW (paint the bands)
+# ===========================================================================
+
+
+class RainbowTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(40)
+        self.s = self.rainbow
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def test_each_tap_adds_a_band_with_a_note(self):
+        s = self.s
+        self.assertEqual((s.stars, s.party_t, s.birds), (0, 0.0, []))
+        s.update(DT, m.Inp())
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertEqual((s.stars, s.note_i), (1, 1))
+        self.assertEqual(s.band_t, 0.32)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        self.assertTrue(any(p.kind == "ring" for p in s.particles))
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        s.draw()
+        self.tick(12)
+        self.assertEqual(s.band_t, 0.0)
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual((s.stars, s.note_i), (2, 2))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 1), px._state["log"])
+        s.draw()
+
+    def test_six_bands_complete_rainbow_party_birds_and_reset(self):
+        s = self.s
+        for i in range(5):
+            s.update(DT, m.Inp(any_pressed=True))
+            self.assertEqual(s.stars, i + 1)
+            self.assertEqual(s.party_t, 0.0)
+            self.tick(2)
+            s.draw()
+        px._state["log"].clear()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual((s.stars, s.note_i), (6, 6))
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertEqual(len(s.birds), 3)
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        self.flush_q(16)
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        for _ in range(5):
+            s.update(DT, m.Inp())
+            s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertEqual(s.stars, 6)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 6), px._state["log"])
+        for k in range(100):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.stars, s.note_i, s.birds, s.band_t), (0, 0, [], 0.0))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 1)
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 25 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        self.tick(4)
+        s.draw()
+
+
+# ===========================================================================
+# ROCKET (charge and liftoff)
+# ===========================================================================
+
+
+class RocketTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(41)
+        self.s = self.rocket
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def test_each_tap_charges_the_rocket_and_smokes(self):
+        s = self.s
+        self.assertEqual((s.state, s.charge, s.stars, s.party_t), ("ready", 0, 0, 0.0))
+        s.update(DT, m.Inp())
+        s.draw()
+        for i in range(4):
+            s.update(DT, m.Inp(px=120.0, py=100.0, pressed=True))
+            self.assertEqual((s.state, s.charge, s.stars), ("ready", i + 1, i + 1))
+            self.assertEqual(s.charge_t, 0.28)
+            self.assertEqual(s._offset(), 0.0)
+            self.assertEqual(s.party_t, 0.0)
+            self.assertIn(("play", 2, m.SND_NOTE_BASE + i), px._state["log"])
+            self.assertIn(("play", 3, m.SND_ROLL), px._state["log"])
+            self.assertTrue(any(p.kind == "bubble" for p in s.particles))
+            s.draw()
+            self.tick(3)
+        self.tick(10)
+        self.assertEqual(s.charge_t, 0.0)
+
+    def test_fifth_tap_lifts_off_and_party_resets(self):
+        s = self.s
+        for _ in range(4):
+            s.update(DT, m.Inp(any_pressed=True))
+            self.tick(2)
+        px._state["log"].clear()
+        s.update(DT, m.Inp(px=120.0, py=100.0, pressed=True))
+        self.assertEqual(s.state, "launch")
+        self.assertEqual((s.charge, s.stars, s.note_i), (5, 5, 5))
+        self.assertEqual(s.launch_t, 0.0)
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertIn(("play", 3, m.SND_SWOOSH), px._state["log"])
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 4), px._state["log"])
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        s.draw()
+        self.flush_q(20)
+        self.assertIn(("play", 3, m.SND_WHISTLE), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        o0 = s._offset()
+        self.tick(10)
+        o1 = s._offset()
+        self.assertGreater(o1, o0 + 8.0)
+        self.assertTrue(any(p.kind == "bubble" for p in s.particles))
+        s.draw()
+        # taps during liftoff only sparkle / play notes
+        s.update(DT, m.Inp(px=60.0, py=60.0, pressed=True))
+        self.assertEqual((s.state, s.charge, s.stars), ("launch", 5, 5))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        self.tick(30)
+        self.assertGreater(s._offset(), 210.0)
+        s.draw()
+        for k in range(100):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.state, s.charge, s.stars, s.note_i), ("ready", 0, 0, 0))
+        self.assertEqual((s.launch_t, s._offset()), (0.0, 0.0))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual((s.state, s.charge, s.stars), ("ready", 1, 1))
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 25 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        self.tick(4)
+        s.draw()
+
+
+# ===========================================================================
+# ROBOT (build in four steps)
+# ===========================================================================
+
+
+class RobotTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(42)
+        self.s = self.robot
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def test_four_taps_build_the_robot_then_party(self):
+        s = self.s
+        self.assertEqual((s.stage, s.stars, s.party_t), (0, 0, 0.0))
+        s.update(DT, m.Inp())
+        s.draw()
+        for st in range(1, 4):
+            s.update(DT, m.Inp(px=120.0, py=100.0, pressed=True))
+            self.assertEqual((s.stage, s.stars), (st, st))
+            self.assertEqual(s.pop_t, s.POP_T)
+            self.assertEqual(s.party_t, 0.0)
+            self.assertIn(("play", 2, m.SND_NOTE_BASE + st - 1), px._state["log"])
+            self.assertIn(("play", 3, m.SND_TOK), px._state["log"])
+            self.assertNotIn(("play", 3, m.SND_BEEP), px._state["log"])
+            self.assertTrue(any(p.kind == "ring" for p in s.particles))
+            s.draw()
+            self.tick(9)
+            self.assertEqual(s.pop_t, 0.0)
+            s.draw()
+        px._state["log"].clear()
+        s.update(DT, m.Inp(px=120.0, py=100.0, pressed=True))
+        self.assertEqual((s.stage, s.stars), (4, 4))
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 3), px._state["log"])
+        self.assertIn(("play", 3, m.SND_BEEP), px._state["log"])
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(12)
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertEqual((s.stage, s.stars), (4, 4))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 4), px._state["log"])
+        self.assertEqual(s.stage, 4)
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual((s.stage, s.stars, s.note_i), (0, 0, 0))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual((s.stage, s.stars), (1, 1))
+
+    def test_any_key_and_holding_does_not_build(self):
+        s = self.s
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual((s.stage, s.stars), (1, 1))
+        for _ in range(15):
+            s.update(DT, m.Inp(held=True))
+        self.assertEqual(s.stage, 1)
+        self.assertEqual(s.idle_t, 0.0)
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertEqual(s.stage, 2)
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 25 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        for _ in range(3):
+            self.tick(5)
+            s.update(DT, m.Inp(any_pressed=True))
+            s.draw()
+        self.assertEqual(s.stage, 4)
+
+
+# ===========================================================================
+# PIANO (rainbow xylophone)
+# ===========================================================================
+
+
+class PianoTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(43)
+        self.s = self.piano
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def tap_bar(self, i):
+        self.s.update(DT, m.Inp(px=self.s.XS[i], py=120.0, pressed=True))
+
+    def test_tapping_a_bar_plays_its_note_and_lights_a_star(self):
+        s = self.s
+        self.assertEqual((s.stars, s.played, s.party_t), (0, [False] * 5, 0.0))
+        s.update(DT, m.Inp())
+        s.draw()
+        self.tap_bar(2)
+        self.assertEqual(s.played, [False, False, True, False, False])
+        self.assertEqual((s.stars, s.note_i), (1, 1))
+        self.assertEqual(s.press[2], s.PRESS_T)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 2), px._state["log"])
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        self.assertTrue(any(p.kind == "ring" for p in s.particles))
+        self.assertTrue(any(p.kind == "note" for p in s.particles))
+        s.draw()
+        self.tick(10)
+        self.assertEqual(s.press[2], 0.0)
+        # the same bar can be played again for fun, but it does not score twice
+        self.tap_bar(2)
+        self.assertEqual((s.stars, s.note_i), (1, 1))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 2), px._state["log"])
+        self.tick(10)
+        self.tap_bar(0)
+        self.assertEqual(s.stars, 2)
+        self.assertEqual(s.note_i, 2)
+        self.assertTrue(s.played[0])
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        s.draw()
+
+    def test_tap_outside_the_bars_only_rings(self):
+        s = self.s
+        s.update(DT, m.Inp(px=120.0, py=40.0, pressed=True))
+        self.assertEqual((s.stars, s.played), (0, [False] * 5))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 2), px._state["log"])
+        self.assertTrue(any(p.kind == "ring" for p in s.particles))
+        s.update(DT, m.Inp(px=4.0, py=120.0, pressed=True))
+        self.assertEqual(s.stars, 0)
+        s.draw()
+
+    def test_any_key_plays_leftmost_unplayed_then_party_and_reset(self):
+        s = self.s
+        for i in range(4):
+            s.update(DT, m.Inp(any_pressed=True))
+            self.assertEqual(s.stars, i + 1)
+            self.assertTrue(s.played[i])
+            self.assertIn(("play", 2, m.SND_NOTE_BASE + i), px._state["log"])
+            self.assertEqual(s.party_t, 0.0)
+            self.tick(2)
+            s.draw()
+        px._state["log"].clear()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual((s.stars, s.note_i), (5, 5))
+        self.assertTrue(all(s.played))
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(22)
+        for k in range(5):
+            self.assertIn(("play", 2, m.SND_NOTE_BASE + k), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        px._state["log"].clear()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 5)
+        self.assertTrue(any(e[0] == "play" and e[1] == 2
+                            and m.SND_NOTE_BASE <= e[2] < m.SND_NOTE_BASE + 5
+                            for e in px._state["log"]))
+        self.tick(8)
+        self.tap_bar(1)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 1), px._state["log"])
+        self.assertEqual(s.stars, 5)
+        for k in range(100):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.stars, s.note_i, s.played), (0, 0, [False] * 5))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        self.tap_bar(4)
+        self.assertEqual((s.stars, s.played[4]), (1, True))
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 25 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        self.tap_bar(1)
+        self.assertLess(s.idle_t, 0.1)
+        self.tick(3)
+        s.draw()
+
+
+# ===========================================================================
+# MAGIC (friends out of the hat)
+# ===========================================================================
+
+
+class MagicTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(44)
+        self.s = self.magic
+        px._state["log"].clear()
+
+    def finish_pop(self, n=25):
+        s = self.s
+        for _ in range(n):
+            if s.popping is None:
+                return
+            s.update(DT, m.Inp())
+        self.fail("friend never popped out")
+
+    def test_tap_pops_a_friend_out_of_the_hat(self):
+        s = self.s
+        self.assertEqual((s.stars, s.friends, s.popping, s.party_t), (0, [], None, 0.0))
+        self.assertEqual(len(s.order), 5)
+        s.update(DT, m.Inp())
+        s.draw()
+        s.update(DT, m.Inp(px=60.0, py=60.0, pressed=True))
+        self.assertIsNotNone(s.popping)
+        self.assertEqual(s.popping["i"], 0)
+        self.assertEqual(s.popping["kind"], s.order[0])
+        self.assertEqual(s.stars, 0)
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        self.assertTrue(any(p.kind == "ring" for p in s.particles))
+        s.draw()
+        # another tap while the friend is still flying only sparkles
+        p = s.popping
+        s.update(DT, m.Inp(px=60.0, py=60.0, pressed=True))
+        self.assertIs(s.popping, p)
+        self.assertEqual(s.stars, 0)
+        self.finish_pop()
+        self.assertIsNone(s.popping)
+        self.assertEqual((len(s.friends), s.stars, s.note_i), (1, 1, 1))
+        self.assertEqual(s.friends[0]["kind"], s.order[0])
+        self.assertEqual((s.friends[0]["x"], s.friends[0]["y"]), s.SEATS[0])
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_BOING), px._state["log"])
+        self.flush_q(6)
+        self.assertIn(("play", 3, m.VOICE[s.order[0]]), px._state["log"])
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        s.draw()
+
+    def test_five_pops_party_and_reset(self):
+        s = self.s
+        for i in range(4):
+            s.update(DT, m.Inp(any_pressed=True))
+            self.assertIsNotNone(s.popping)
+            self.finish_pop()
+            self.assertEqual((len(s.friends), s.stars), (i + 1, i + 1))
+            self.assertEqual(s.party_t, 0.0)
+            self.assertIn(("play", 2, m.SND_NOTE_BASE + i), px._state["log"])
+            s.update(DT, m.Inp())
+            s.draw()
+        px._state["log"].clear()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.finish_pop()
+        self.assertEqual((len(s.friends), s.stars), (5, 5))
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 4), px._state["log"])
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(16)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertEqual((s.stars, len(s.friends)), (5, 5))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.friends, s.stars, s.note_i, s.popping), ([], 0, 0, None))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIsNotNone(s.popping)
+        self.assertEqual(s.popping["i"], 0)
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 25 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        s.update(DT, m.Inp())
+        s.draw()
+        self.finish_pop()
+        s.draw()
+
+
+# ===========================================================================
+# DOLPHIN (jump through the ring)
+# ===========================================================================
+
+
+class DolphinTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(45)
+        self.s = self.dolphin
+        px._state["log"].clear()
+
+    def run_jump(self, n=50):
+        s = self.s
+        for _ in range(n):
+            if s.state == "ready":
+                return
+            s.update(DT, m.Inp())
+        self.fail("dolphin never finished the jump")
+
+    def test_jump_scores_at_the_ring_and_splashes_at_the_end(self):
+        s = self.s
+        self.assertEqual((s.state, s.stars, s.party_t), ("ready", 0, 0.0))
+        s.update(DT, m.Inp())
+        s.draw()
+        s.update(DT, m.Inp(px=120.0, py=60.0, pressed=True))
+        self.assertEqual(s.state, "jump")
+        self.assertEqual(s.stars, 0)
+        self.assertFalse(s.scored)
+        self.assertIn(("play", 3, m.SND_SWOOSH), px._state["log"])
+        self.assertTrue(any(p.kind == "ring" for p in s.particles))
+        s.draw()
+        for _ in range(30):
+            s.update(DT, m.Inp())
+            if s.scored:
+                break
+        self.assertTrue(s.scored)
+        self.assertEqual((s.stars, s.note_i), (1, 1))
+        self.assertEqual(s.state, "jump")
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_SPARKLE), px._state["log"])
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        s.draw()
+        # extra taps in mid-air only sparkle
+        s.update(DT, m.Inp(px=60.0, py=60.0, pressed=True))
+        self.assertEqual((s.state, s.stars), ("jump", 1))
+        self.run_jump()
+        self.assertEqual((s.state, s.stars, s.party_t), ("ready", 1, 0.0))
+        self.assertIn(("play", 3, m.SND_SPLASH), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.state, "jump")
+
+    def test_five_jumps_party_and_reset(self):
+        s = self.s
+        for i in range(4):
+            s.update(DT, m.Inp(any_pressed=True))
+            self.assertEqual(s.state, "jump")
+            self.run_jump()
+            self.assertEqual((s.state, s.stars), ("ready", i + 1))
+            self.assertEqual(s.party_t, 0.0)
+            self.assertIn(("play", 2, m.SND_NOTE_BASE + i), px._state["log"])
+            s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.run_jump()
+        self.assertEqual((s.state, s.stars), ("ready", 5))
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(16)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertEqual(s.stars, 5)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.state, s.stars, s.note_i, s.scored), ("ready", 0, 0, False))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.state, "jump")
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 30 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        for _ in range(8):
+            s.update(DT, m.Inp())
+            s.draw()
+
+
+# ===========================================================================
+# TRAMPOLINE
+# ===========================================================================
+
+
+class TrampolineTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(46)
+        self.s = self.trampoline
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def test_tap_boosts_the_bounce_and_scores(self):
+        s = self.s
+        self.assertEqual((s.stars, s.party_t), (0, 0.0))
+        self.assertEqual(s.amp, s.BASE_AMP)
+        s.update(DT, m.Inp())
+        s.draw()
+        s.update(DT, m.Inp(px=120.0, py=100.0, pressed=True))
+        self.assertEqual(s.stars, 1)
+        self.assertEqual(s.note_i, 1)
+        self.assertEqual(s.amp, s.BOOST_AMP)
+        self.assertGreater(s.puni.happy, 0.0)
+        self.assertGreater(s.puni.sq, 0.3)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_BOING), px._state["log"])
+        self.assertTrue(any(p.kind == "star" for p in s.particles))
+        s.draw()
+        zs = []
+        for k in range(30):
+            s.update(DT, m.Inp())
+            zs.append(s.puni.z)
+            if k % 5 == 0:
+                s.draw()
+            self.assertEqual((s.puni.x, s.puni.y), (s.CX, s.PUNI_Y))
+        self.assertGreater(max(zs), 14.0)
+        self.assertGreaterEqual(min(zs), 0.0)
+        self.assertEqual(s.stars, 1)
+
+    def test_any_key_five_taps_party_and_reset(self):
+        s = self.s
+        for i in range(4):
+            s.update(DT, m.Inp(any_pressed=True))
+            self.assertEqual(s.stars, i + 1)
+            self.assertEqual(s.party_t, 0.0)
+            self.assertIn(("play", 2, m.SND_NOTE_BASE + i), px._state["log"])
+            self.tick(2)
+            s.draw()
+        px._state["log"].clear()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 5)
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(16)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertEqual(s.stars, 5)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        for k in range(90):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.stars, s.note_i), (0, 0))
+        self.assertEqual(s.amp, s.BASE_AMP)
+        self.assertLessEqual(s.puni.happy, 0.0)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.stars, 1)
+
+    def test_holding_only_keeps_the_hint_away(self):
+        s = self.s
+        for _ in range(12):
+            s.update(DT, m.Inp(px=120.0, py=100.0, held=True))
+        self.assertEqual(s.stars, 0)
+        self.assertEqual(s.idle_t, 0.0)
+        s.update(DT, m.Inp(px=120.0, py=100.0, pressed=True))
+        self.assertEqual(s.stars, 1)
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 25 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        self.tick(10)
+        s.draw()
+
+
+# ===========================================================================
+# PANCAKE (flip onto the stack)
+# ===========================================================================
+
+
+class PancakeTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(47)
+        self.s = self.pancake
+        px._state["log"].clear()
+
+    def run_flip(self, n=40):
+        s = self.s
+        for _ in range(n):
+            s.update(DT, m.Inp())
+            if s.state == "ready":
+                return
+        self.fail("pancake never landed")
+
+    def test_flip_arc_lands_on_the_stack_and_scores(self):
+        s = self.s
+        self.assertEqual((s.stack, s.stars, s.state, s.party_t), (0, 0, "ready", 0.0))
+        s.update(DT, m.Inp())
+        s.draw()
+        s.update(DT, m.Inp(px=120.0, py=100.0, pressed=True))
+        self.assertEqual(s.state, "flip")
+        self.assertEqual(s.flipping["i"], 0)
+        self.assertEqual(s.stars, 0)
+        self.assertIn(("play", 3, m.SND_TOK), px._state["log"])
+        self.assertIn(("play", 3, m.SND_SWOOSH), px._state["log"])
+        s.draw()
+        # another tap in mid-air does not flip a second pancake
+        f = s.flipping
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIs(s.flipping, f)
+        self.assertEqual(s.stack, 0)
+        s.draw()
+        self.run_flip()
+        self.assertEqual((s.state, s.stack, s.stars, s.note_i), ("ready", 1, 1, 1))
+        self.assertIsNone(s.flipping)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertIn(("play", 3, m.SND_BOING), px._state["log"])
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual(s.state, "flip")
+        self.assertEqual(s.flipping["i"], 1)
+        self.assertEqual(s.flipping["x1"], s.PLATE[0])
+        self.assertEqual(s.flipping["y1"], s._stack_y(1) - 6.0)
+
+    def test_five_flips_party_and_reset(self):
+        s = self.s
+        for i in range(4):
+            s.update(DT, m.Inp(any_pressed=True))
+            self.assertEqual(s.state, "flip")
+            self.run_flip()
+            self.assertEqual((s.state, s.stack, s.stars), ("ready", i + 1, i + 1))
+            self.assertEqual(s.party_t, 0.0)
+            self.assertIn(("play", 2, m.SND_NOTE_BASE + i), px._state["log"])
+            s.draw()
+        px._state["log"].clear()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.run_flip()
+        self.assertEqual((s.state, s.stack, s.stars), ("ready", 5, 5))
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 4), px._state["log"])
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(16)
+        self.assertIn(("play", 3, m.SND_BELL), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        for _ in range(4):
+            s.update(DT, m.Inp())
+            s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertEqual(s.stars, 5)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        for k in range(100):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.stack, s.stars, s.note_i, s.state, s.flipping),
+                         (0, 0, 0, "ready", None))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual((s.state, s.flipping["i"]), ("flip", 0))
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 25 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        self.run_flip()
+        s.draw()
+
+
+# ===========================================================================
+# CUCKOO (clock)
+# ===========================================================================
+
+
+class CuckooTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.scene(48)
+        self.s = self.cuckoo
+        px._state["log"].clear()
+
+    def tick(self, n):
+        for _ in range(n):
+            self.s.update(DT, m.Inp())
+
+    def test_tap_pops_the_bird_and_advances_the_hour(self):
+        s = self.s
+        self.assertEqual((s.hour, s.stars, s.cuckoo_t, s.party_t), (0, 0, 0.0, 0.0))
+        s.update(DT, m.Inp())
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertEqual((s.hour, s.stars, s.note_i), (1, 1, 1))
+        self.assertEqual(s.cuckoo_t, s.CUCKOO_TIME)
+        self.assertIn(("play", 3, m.SND_CUCKOO), px._state["log"])
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 0), px._state["log"])
+        self.assertTrue(any(p.kind == "ring" for p in s.particles))
+        self.assertTrue(any(p.kind == "heart" for p in s.particles))
+        s.draw()
+        # while the bird is out, taps only sparkle
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertEqual((s.hour, s.stars), (1, 1))
+        self.tick(int(s.CUCKOO_TIME / DT) + 3)
+        self.assertEqual(s.cuckoo_t, 0.0)
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertEqual((s.hour, s.stars), (2, 2))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 1), px._state["log"])
+        s.draw()
+
+    def test_five_cuckoos_party_and_reset(self):
+        s = self.s
+        for i in range(4):
+            s.update(DT, m.Inp(any_pressed=True))
+            self.assertEqual((s.hour, s.stars), (i + 1, i + 1))
+            self.assertEqual(s.cuckoo_t, s.CUCKOO_TIME)
+            self.assertIn(("play", 2, m.SND_NOTE_BASE + i), px._state["log"])
+            self.tick(int(s.CUCKOO_TIME / DT) + 3)
+            self.assertEqual(s.cuckoo_t, 0.0)
+            s.draw()
+        px._state["log"].clear()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual((s.hour, s.stars), (5, 5))
+        self.assertEqual(s.cuckoo_t, 0.0)
+        self.assertEqual(s.party_t, s.PARTY_LEN)
+        self.assertIn(("play", 3, m.SND_CUCKOO), px._state["log"])
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 4), px._state["log"])
+        self.assertTrue(any(p.kind == "confetti" for p in s.particles))
+        self.flush_q(18)
+        self.assertIn(("play", 3, m.SND_CLEAN), px._state["log"])
+        self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
+        self.assertGreaterEqual(px._state["log"].count(("play", 3, m.SND_CUCKOO)), 2)
+        for _ in range(5):
+            s.update(DT, m.Inp())
+            s.draw()
+        px._state["log"].clear()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertEqual(s.stars, 5)
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertIn(("play", 2, m.SND_NOTE_BASE + 5), px._state["log"])
+        self.assertIn(("play", 3, m.SND_CUCKOO), px._state["log"])
+        for k in range(100):
+            s.update(DT, m.Inp())
+            if k % 20 == 0:
+                s.draw()
+            if s.party_t == 0.0:
+                break
+        self.assertEqual(s.party_t, 0.0)
+        self.assertEqual((s.hour, s.stars, s.note_i, s.cuckoo_t), (0, 0, 0, 0.0))
+        self.assertIn(("play", 3, m.SND_POP), px._state["log"])
+        s.draw()
+        s.update(DT, m.Inp(any_pressed=True))
+        self.assertEqual((s.hour, s.stars), (1, 1))
+
+    def test_idle_hint_and_draw_smoke(self):
+        s = self.s
+        for k in range(int((s.HINT_DELAY + 0.3) / DT)):
+            s.update(DT, m.Inp())
+            if k % 25 == 0:
+                s.draw()
+        self.assertGreater(s.idle_t, s.HINT_DELAY)
+        s.draw()
+        s.update(DT, m.Inp(px=80.0, py=80.0, pressed=True))
+        self.assertLess(s.idle_t, 0.1)
+        self.tick(5)
+        s.draw()
+        self.tick(20)
         s.draw()
 
 
