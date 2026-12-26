@@ -19,6 +19,12 @@ Every activity works with a finger / mouse, and also with any key or pad
 button, so a 2-year-old cannot really get it wrong. Nothing to read, no
 timers, no losing, and a big house button (or Esc) always goes back to the
 picture menu.
+
+The menu is a touch-first deck of big picture cards: swipe or flick left and
+right to flip through the twelve games (or tap the big round arrows), tap the
+centred card to play.  A friendly iris wipe carries the card's colour into
+the activity and back home again, so the change of screen is easy to follow
+for very young children.
 """
 
 import math
@@ -40,9 +46,17 @@ SQUISH_K = 170.0
 SQUISH_DAMP = 10.0
 HOP_G = 380.0
 
-HOME_X, HOME_Y, HOME_R = 20, 20, 12
-HOME_HIT = 16.0
-CLEAR_X, CLEAR_Y = WIDTH - 20, 20
+HOME_X, HOME_Y, HOME_R = 20, 20, 14
+HOME_HIT = 20.0
+# The eraser sits a little further in from the corner so the browser's
+# fullscreen button (HTML, top-right) never sits on top of it.
+CLEAR_X, CLEAR_Y = WIDTH - 34, 20
+CLEAR_HIT = 20.0
+# Full-screen transitions: an iris grows over the old scene, then shrinks
+# away from the new one.  RMAX covers the farthest corner from any origin.
+WIPE_GROW = 0.12
+WIPE_SHRINK = 0.17
+WIPE_RMAX = 300.0
 
 # Colours (Pyxel default palette)
 BLACK, NAVY, PURPLE, TEAL, MAROON, BLUE = 0, 1, 2, 3, 4, 5
@@ -125,34 +139,37 @@ def lerp(a, b, t):
     return a + (b - a) * t
 
 
-def sparkle(cx, cy, col, r=2):
+def sparkle(cx, cy, col, r=2, g=None):
+    g = pyxel if g is None else g
     cx, cy = int(round(cx)), int(round(cy))
-    pyxel.pset(cx, cy, col)
+    g.pset(cx, cy, col)
     for d in range(1, r + 1):
-        pyxel.pset(cx - d, cy, col)
-        pyxel.pset(cx + d, cy, col)
-        pyxel.pset(cx, cy - d, col)
-        pyxel.pset(cx, cy + d, col)
+        g.pset(cx - d, cy, col)
+        g.pset(cx + d, cy, col)
+        g.pset(cx, cy - d, col)
+        g.pset(cx, cy + d, col)
 
 
-def draw_heart(x, y, col, hi_col=None):
+def draw_heart(x, y, col, hi_col=None, g=None):
+    g = pyxel if g is None else g
     x, y = int(round(x)), int(round(y))
-    pyxel.pset(x + 1, y, col)
-    pyxel.pset(x + 3, y, col)
-    pyxel.rect(x, y + 1, 5, 2, col)
-    pyxel.rect(x + 1, y + 3, 3, 1, col)
-    pyxel.pset(x + 2, y + 4, col)
+    g.pset(x + 1, y, col)
+    g.pset(x + 3, y, col)
+    g.rect(x, y + 1, 5, 2, col)
+    g.rect(x + 1, y + 3, 3, 1, col)
+    g.pset(x + 2, y + 4, col)
     if hi_col is not None:
-        pyxel.pset(x + 1, y + 1, hi_col)
+        g.pset(x + 1, y + 1, hi_col)
 
 
-def draw_note(cx, cy, col):
+def draw_note(cx, cy, col, g=None):
+    g = pyxel if g is None else g
     cx, cy = int(round(cx)), int(round(cy))
-    pyxel.rect(cx, cy - 5, 1, 5, col)
-    pyxel.rect(cx - 2, cy - 1, 3, 2, col)
-    pyxel.rect(cx - 3, cy, 2, 1, col)
-    pyxel.pset(cx + 1, cy - 6, col)
-    pyxel.pset(cx + 2, cy - 5, col)
+    g.rect(cx, cy - 5, 1, 5, col)
+    g.rect(cx - 2, cy - 1, 3, 2, col)
+    g.rect(cx - 3, cy, 2, 1, col)
+    g.pset(cx + 1, cy - 6, col)
+    g.pset(cx + 2, cy - 5, col)
 
 
 # ---------------------------------------------------------------------------
@@ -713,43 +730,45 @@ class Activity:
         pyxel.blt(int(x), int(y), pyxel.images[0], u, v, w, h, 0)
 
 
-def draw_bubble(x, y, r, col=WHITE, hi=SLATE):
+def draw_bubble(x, y, r, col=WHITE, hi=SLATE, g=None):
     """Small decorative soap bubble."""
+    g = pyxel if g is None else g
     x, y, r = int(round(x)), int(round(y)), int(r)
     if r <= 1:
-        pyxel.pset(x, y, col)
+        g.pset(x, y, col)
         return
-    pyxel.circb(x, y, r, col)
-    pyxel.pset(x - r + 1, y - r + 1, hi)
-    pyxel.pset(x - r + 2, y - r, hi)
+    g.circb(x, y, r, col)
+    g.pset(x - r + 1, y - r + 1, hi)
+    g.pset(x - r + 2, y - r, hi)
     if r >= 3:
-        pyxel.pset(x + r - 1, y + r - 1, hi)
+        g.pset(x + r - 1, y + r - 1, hi)
 
 
 def draw_home_icon(cx, cy):
-    """Round house button, drawn on top of every activity."""
+    """Big round house button, drawn on top of every activity."""
     pyxel.circ(cx, cy, HOME_R, CREAM)
     pyxel.circb(cx, cy, HOME_R, BROWN)
     pyxel.circb(cx, cy, HOME_R - 1, BROWN)
-    # roof + walls + door
-    pyxel.tri(cx - 7, cy, cx, cy - 7, cx + 7, cy, CRIMSON)
-    pyxel.rect(cx - 5, cy, 10, 7, WHITE)
-    pyxel.rect(cx - 5, cy, 10, 2, MAROON)
-    pyxel.rect(cx - 1, cy + 2, 3, 5, BROWN)
-    pyxel.pset(cx, cy - 3, YELLOW)
+    # roof + walls + door, scaled up for small fingers and eyes
+    pyxel.tri(cx - 9, cy + 1, cx, cy - 9, cx + 9, cy + 1, CRIMSON)
+    pyxel.rect(cx - 7, cy + 1, 14, 9, WHITE)
+    pyxel.rect(cx - 7, cy + 1, 14, 2, MAROON)
+    pyxel.rect(cx - 2, cy + 3, 4, 7, BROWN)
+    pyxel.pset(cx + 1, cy + 6, YELLOW)
+    pyxel.pset(cx, cy - 4, YELLOW)
 
 
 def draw_clear_icon(cx, cy):
-    """Round 'magic eraser' button for the scribble activity."""
+    """Big round 'magic eraser' button for the scribble activity."""
     pyxel.circ(cx, cy, HOME_R, CREAM)
     pyxel.circb(cx, cy, HOME_R, BROWN)
     pyxel.circb(cx, cy, HOME_R - 1, BROWN)
     # a chunky pink eraser with sparkles
-    pyxel.rect(cx - 6, cy - 2, 11, 6, PINK)
-    pyxel.rectb(cx - 6, cy - 2, 11, 6, CRIMSON)
-    pyxel.rect(cx - 4, cy + 1, 7, 2, WHITE)
-    sparkle(cx + 4, cy - 6, YELLOW, 1)
-    sparkle(cx - 6, cy - 6, WHITE, 1)
+    pyxel.rect(cx - 8, cy - 3, 15, 8, PINK)
+    pyxel.rectb(cx - 8, cy - 3, 15, 8, CRIMSON)
+    pyxel.rect(cx - 6, cy + 1, 9, 3, WHITE)
+    sparkle(cx + 6, cy - 8, YELLOW, 1)
+    sparkle(cx - 7, cy - 8, WHITE, 1)
 
 
 def draw_day_bg(t, clouds, flowers, tufts, sun_x=208, sun_y=34):
@@ -1312,7 +1331,7 @@ class ScribbleActivity(Activity):
 
     def update(self, dt, inp):
         px, py = inp.px, inp.py
-        if inp.pressed and (px - CLEAR_X) ** 2 + (py - CLEAR_Y) ** 2 <= 17.0 ** 2:
+        if inp.pressed and (px - CLEAR_X) ** 2 + (py - CLEAR_Y) ** 2 <= CLEAR_HIT ** 2:
             self._clear()
             self.cursor = None
             self._update_particles(dt)
@@ -1370,9 +1389,10 @@ class ScribbleActivity(Activity):
         pyxel.rect(0, 0, WIDTH, HEIGHT, CREAM)
         pyxel.rect(0, 0, WIDTH, 23, LGRAY)
         pyxel.rect(0, 23, WIDTH, 3, SLATE)
-        for x, y in ((70, 12), (156, 10), (206, 14)):
+        for x, y in ((62, 12), (128, 10), (170, 14)):
             pyxel.elli(x, y, 6, 3, WHITE)
             pyxel.elli(x + 2, y - 2, 5, 3, WHITE)
+        sparkle(188, 12, WHITE, 1)
         for x, y, col in ((22, 176, PINK), (60, 175, YELLOW), (182, 176, WHITE),
                           (218, 175, MINT), (120, 176, PINK)):
             pyxel.circ(x, y, 2, col)
@@ -2087,18 +2107,19 @@ class MusicActivity(Activity):
 # ---------------------------------------------------------------------------
 
 
-def draw_star(cx, cy, r, col, hi=WHITE):
+def draw_star(cx, cy, r, col, hi=WHITE, g=None):
     """A chunky twinkling star."""
+    g = pyxel if g is None else g
     cx, cy = int(round(cx)), int(round(cy))
-    sparkle(cx, cy, col, r)
+    sparkle(cx, cy, col, r, g=g)
     d1 = max(1, r // 2)
     d2 = max(1, r - 2)
     for sx in (-1, 1):
         for sy in (-1, 1):
-            pyxel.pset(cx + sx * d1, cy + sy * d2, col)
-            pyxel.pset(cx + sx * d2, cy + sy * d1, col)
+            g.pset(cx + sx * d1, cy + sy * d2, col)
+            g.pset(cx + sx * d2, cy + sy * d1, col)
     if hi is not None:
-        pyxel.pset(cx, cy, hi)
+        g.pset(cx, cy, hi)
 
 
 def draw_star_row(cx, cy, n, filled, empty_col=NAVY, gap=12):
@@ -3847,24 +3868,86 @@ class DriveActivity(Activity):
 
 
 # ---------------------------------------------------------------------------
-# Menu: twelve big picture cards on two pages
+# Menu: a swipeable deck of twelve big picture cards
 # ---------------------------------------------------------------------------
 
 
+class ZoomPen:
+    """Draw through a scaled, translated window (for the big picture cards)."""
+
+    __slots__ = ("dst", "ox", "oy", "scale")
+
+    def __init__(self, dst, ox, oy, scale=2):
+        self.dst = dst
+        self.ox, self.oy = ox, oy
+        self.scale = scale
+
+    def pset(self, x, y, col):
+        s = self.scale
+        self.dst.pset(self.ox + int(round(x * s)), self.oy + int(round(y * s)), col)
+
+    def line(self, x1, y1, x2, y2, col):
+        s = self.scale
+        self.dst.line(self.ox + int(round(x1 * s)), self.oy + int(round(y1 * s)),
+                      self.ox + int(round(x2 * s)), self.oy + int(round(y2 * s)), col)
+
+    def rect(self, x, y, w, h, col):
+        s = self.scale
+        self.dst.rect(self.ox + int(round(x * s)), self.oy + int(round(y * s)),
+                      int(round(w * s)), int(round(h * s)), col)
+
+    def rectb(self, x, y, w, h, col):
+        s = self.scale
+        self.dst.rectb(self.ox + int(round(x * s)), self.oy + int(round(y * s)),
+                       int(round(w * s)), int(round(h * s)), col)
+
+    def circ(self, x, y, r, col):
+        s = self.scale
+        self.dst.circ(self.ox + int(round(x * s)), self.oy + int(round(y * s)),
+                      int(round(r * s)), col)
+
+    def circb(self, x, y, r, col):
+        s = self.scale
+        self.dst.circb(self.ox + int(round(x * s)), self.oy + int(round(y * s)),
+                       int(round(r * s)), col)
+
+    def elli(self, x, y, w, h, col):
+        s = self.scale
+        self.dst.elli(self.ox + int(round(x * s)), self.oy + int(round(y * s)),
+                      int(round(w * s)), int(round(h * s)), col)
+
+    def tri(self, x1, y1, x2, y2, x3, y3, col):
+        s = self.scale
+        self.dst.tri(self.ox + int(round(x1 * s)), self.oy + int(round(y1 * s)),
+                     self.ox + int(round(x2 * s)), self.oy + int(round(y2 * s)),
+                     self.ox + int(round(x3 * s)), self.oy + int(round(y3 * s)), col)
+
+
 class MenuActivity(Activity):
-    TILE_W, TILE_H = 62, 54
-    XS = (14, 89, 164)
-    YS = (33, 97)
-    PER_PAGE = 6
-    PAGES = 2
-    SLIDE_DUR = 0.14
-    ARROW_L = (15, 170)
-    ARROW_R = (225, 170)
-    ARROW_HIT = 16.0
-    DOT_XS = (109, 131)
-    DOT_Y = 170
-    DOT_HIT = 13.0
-    # (label, scene index, top-strip colour, text / border colour)
+    """One big picture card at a time.
+
+    Swipe the deck left and right like a picture-book page (or tap the big
+    round arrows, or use the arrow keys) and tap the big card in the middle
+    to start.  Neighbouring cards peek in from the screen edges so it is
+    obvious there are more games to either side.
+    """
+
+    CARD_W, CARD_H = 124, 100
+    CARD_Y = 32
+    SPACING = 150.0
+    ICON_Y = 43
+    LABEL_Y = 85
+    ARROW_L = (22, 155)
+    ARROW_R = (218, 155)
+    ARROW_VIS = 14
+    ARROW_HIT = 22.0
+    DOT_Y = 155
+    DOT_GAP = 7.0
+    TAP_SLOP = 10.0
+    FLICK_MIN = 26.0
+    SNAP_K = 13.0
+    HINT_DELAY = 1.6
+    # (label, scene index, card / wipe colour, border & label colour)
     TILES = (
         ("POKE", 1, PINK, CRIMSON),
         ("BALLOONS", 2, YELLOW, BROWN),
@@ -3882,160 +3965,266 @@ class MenuActivity(Activity):
 
     def setup(self):
         self.sel = 0
-        self.page = 0
+        self.pos = 0.0
+        self.target = 0.0
+        self.drag = None
+        self.idle_t = 0.0
         self.clouds = DEFAULT_CLOUDS
-        self.enter_t = 0.0
-        self.slide_t = 0.0
-        self.slide_dir = 1
 
     def enter(self):
-        self.enter_t = 0.0
-        self.slide_t = 0.0
+        self.drag = None
+        self.idle_t = 0.0
+        # come back to the card that was just played, neatly centred
+        self.pos = float(self.target)
+        self.sel = int(round(self.pos)) % len(self.TILES)
 
-    def _tile_xy(self, i):
-        return self.XS[i % 3], self.YS[(i // 3) % 2]
+    def _set_sel(self, new_sel, tick=True):
+        new_sel %= len(self.TILES)
+        if new_sel != self.sel:
+            self.sel = new_sel
+            if tick:
+                self.play(2, SND_NOTE_BASE + (self.sel % 8))
 
-    def _slide_offset(self):
-        if self.slide_t <= 0.0:
-            return 0.0
-        return self.slide_dir * WIDTH * (self.slide_t / self.SLIDE_DUR)
+    def _go(self, delta):
+        if self.drag is not None or delta == 0:
+            return
+        base = int(round(self.target))
+        self.target = float(base + delta)
+        self._set_sel(int(self.target))
 
-    def _hit_tile(self, px, py):
-        if self.slide_t > 0.0:
-            return None
-        for j in range(self.PER_PAGE):
-            i = self.page * self.PER_PAGE + j
-            if i >= len(self.TILES):
-                continue
-            x, y = self._tile_xy(i)
-            if x - 2 <= px <= x + self.TILE_W + 2 and y - 2 <= py <= y + self.TILE_H + 2:
-                return i
-        return None
+    def _finish_swipe(self, d, x, y):
+        dx = x - d["x0"]
+        base = int(round(d["pos0"]))
+        nearest = int(round(self.pos))
+        if abs(dx) >= self.FLICK_MIN and nearest == base:
+            # dragging left brings the card on the right into the middle
+            nearest = base + (1 if dx < 0.0 else -1)
+        self.target = float(nearest)
+        self._set_sel(nearest)
 
-    def _flip(self, page, direction, j=None):
-        page %= self.PAGES
-        if page == self.page:
-            return False
-        self.page = page
-        if j is None:
-            j = self.sel % self.PER_PAGE
-        self.sel = page * self.PER_PAGE + j
-        self.slide_dir = direction
-        self.slide_t = self.SLIDE_DUR
-        self.play(3, SND_SPARKLE)
-        self.play(2, SND_NOTE_BASE + (self.sel % 8))
-        return True
+    def _finish_tap(self, x, y):
+        top = self.CARD_Y - 8.0
+        bottom = self.CARD_Y + self.CARD_H + 8.0
+        if not (top <= y <= bottom):
+            return
+        half = self.CARD_W / 2.0
+        if x < 120.0 - half - 4.0:
+            self._go(-1)
+        elif x > 120.0 + half + 4.0:
+            self._go(1)
+        else:
+            self._open(self.sel)
 
     def _open(self, i):
+        i %= len(self.TILES)
         self.sel = i
-        self.page = i // self.PER_PAGE
+        self.pos = float(i)
+        self.target = float(i)
+        self.drag = None
+        self.idle_t = 0.0
         self.play(3, SND_SPARKLE)
         self.play(2, SND_NOTE_BASE + (i % 8))
-        self.app.open_scene(self.TILES[i][1])
+        fill = self.TILES[i][2]
+        self.app.start_wipe(self.TILES[i][1], 120.0, self.CARD_Y + self.CARD_H / 2.0, fill)
 
     def update(self, dt, inp):
-        self.enter_t += dt
-        if self.slide_t > 0.0:
-            self.slide_t = max(0.0, self.slide_t - dt)
-            self._update_particles(dt)
-            return
+        L = len(self.TILES)
+        down = bool(inp.held or inp.pressed)
+        active = bool(inp.pressed or inp.held or inp.left_p or inp.right_p or inp.confirm_p)
 
-        # ---- big round page buttons & page dots ----------------------------
-        if inp.pressed:
-            ax, ay = self.ARROW_R
+        # ---- press: big arrows, or grab the deck ---------------------------
+        if inp.pressed and self.drag is None:
             lx, ly = self.ARROW_L
-            if (inp.px - ax) ** 2 + (inp.py - ay) ** 2 <= self.ARROW_HIT ** 2:
-                self._flip(self.page + 1, 1)
-                self._ring(ax, ay, 4, 18, WHITE, 0.25)
-                self._update_particles(dt)
-                return
+            rx, ry = self.ARROW_R
             if (inp.px - lx) ** 2 + (inp.py - ly) ** 2 <= self.ARROW_HIT ** 2:
-                self._flip(self.page - 1, -1)
-                self._ring(lx, ly, 4, 18, WHITE, 0.25)
+                self._ring(lx, ly, 6, 24, WHITE, 0.25)
+                self._go(-1)
+            elif (inp.px - rx) ** 2 + (inp.py - ry) ** 2 <= self.ARROW_HIT ** 2:
+                self._ring(rx, ry, 6, 24, WHITE, 0.25)
+                self._go(1)
+            elif self.CARD_Y - 8 <= inp.py <= self.CARD_Y + self.CARD_H + 8:
+                snap = float(round(self.pos))
+                if abs(snap - self.pos) > 0.001:
+                    self.pos = snap
+                    self.target = snap
+                    self._set_sel(int(snap))
+                self.drag = {"x0": inp.px, "y0": inp.py, "x": inp.px, "y": inp.py,
+                             "pos0": self.pos, "moved": False}
+                self.target = self.pos
+            else:
+                self._ring(inp.px, inp.py, 2, 10, WHITE, 0.22)
+
+        # ---- drag the deck with the finger ----------------------------------
+        if self.drag is not None:
+            d = self.drag
+            if inp.held:
+                d["x"], d["y"] = inp.px, inp.py
+                dx = inp.px - d["x0"]
+                dy = inp.py - d["y0"]
+                if not d["moved"] and (abs(dx) > self.TAP_SLOP or abs(dy) > self.TAP_SLOP):
+                    d["moved"] = True
+                if d["moved"]:
+                    self.pos = d["pos0"] - dx / self.SPACING
+                    self.target = self.pos
+                    self._set_sel(int(round(self.pos)))
+                    if self.frame % 2 == 0:
+                        self._emit("star", inp.px, inp.py,
+                                   vx=self.rng.uniform(-8.0, 8.0),
+                                   vy=self.rng.uniform(-10.0, 6.0), life=0.3,
+                                   color=self.rng.choice((WHITE, YELLOW, PINK, MINT)),
+                                   size=1)
+            if not down:
+                # finger lifted (or a synthetic click with no held frame)
+                self.drag = None
+                if d["moved"]:
+                    self._finish_swipe(d, inp.px, inp.py)
+                else:
+                    self._finish_tap(d["x0"], d["y0"])
+
+        # ---- keyboard / gamepad ---------------------------------------------
+        if self.drag is None and not inp.held and not inp.pressed:
+            if inp.left_p:
+                self._go(-1)
+            elif inp.right_p:
+                self._go(1)
+            if inp.confirm_p:
+                self._open(self.sel)
                 self._update_particles(dt)
                 return
-            for p in range(self.PAGES):
-                if (inp.px - self.DOT_XS[p]) ** 2 + (inp.py - self.DOT_Y) ** 2 <= self.DOT_HIT ** 2:
-                    self._flip(p, 1 if p > self.page else -1)
-                    self._update_particles(dt)
-                    return
-            i = self._hit_tile(inp.px, inp.py)
-            if i is not None:
-                self._open(i)
-                return
-            self._ring(inp.px, inp.py, 2, 10, WHITE, 0.25)
 
-        # ---- keyboard / gamepad -------------------------------------------
-        j = self.sel % self.PER_PAGE
-        col, row = j % 3, j // 3
-        moved = False
-        if inp.left_p:
-            if col == 0:
-                self._flip(self.page - 1, -1, row * 3 + 2)
-                return
-            col -= 1
-            moved = True
-        elif inp.right_p:
-            if col == 2:
-                self._flip(self.page + 1, 1, row * 3)
-                return
-            col += 1
-            moved = True
-        elif inp.up_p:
-            row = (row + 1) % 2
-            moved = True
-        elif inp.down_p:
-            row = (row + 1) % 2
-            moved = True
-        if moved:
-            new_i = self.page * self.PER_PAGE + row * 3 + col
-            if new_i != self.sel:
-                self.sel = new_i
-                self.play(2, SND_NOTE_BASE + (self.sel % 8))
-            self._update_particles(dt)
-            return
-        if inp.confirm_p:
-            self._open(self.sel)
-            return
+        # ---- ease the deck toward its resting card --------------------------
+        if self.drag is None:
+            k = min(1.0, dt * self.SNAP_K)
+            self.pos += (self.target - self.pos) * k
+            if abs(self.target - self.pos) < 0.002:
+                self.pos = self.target
+
+        if active:
+            self.idle_t = 0.0
+        else:
+            self.idle_t += dt
         self._update_particles(dt)
 
-    # ---- picture cards ----------------------------------------------------
-    def _icon_poke(self, cx, cy, t):
-        pyxel.circ(cx, cy + 1, 14, CRIMSON)
-        pyxel.circ(cx, cy + 1, 12, PINK)
-        pyxel.elli(cx - 5, cy + 4, 11, 7, CREAM)
-        pyxel.line(cx, cy - 11, cx - 3, cy - 15, CRIMSON)
-        pyxel.circ(cx - 4, cy - 15, 2, CRIMSON)
+    # ---- drawing ---------------------------------------------------------
+    def _draw_card(self, idx, cx, selected, t):
+        label, scene_idx, fill, edge = self.TILES[idx]
+        x = int(round(cx)) - self.CARD_W // 2
+        top = self.CARD_Y
+        if selected:
+            bob = int(round(math.sin(t * 3.2) * 1.2)) - 2
+        else:
+            bob = 0
+        y = top + bob
+        pyxel.rect(x + 4, top + 6, self.CARD_W, self.CARD_H, BROWN)
+        if selected:
+            pulse = 1 if (self.frame // 8) % 2 == 0 else 0
+            pyxel.rectb(x - 4 - pulse, y - 4 - pulse, self.CARD_W + 8 + pulse * 2,
+                        self.CARD_H + 8 + pulse * 2, YELLOW)
+            pyxel.rectb(x - 5 - pulse, y - 5 - pulse, self.CARD_W + 10 + pulse * 2,
+                        self.CARD_H + 10 + pulse * 2, WHITE)
+        pyxel.rect(x, y, self.CARD_W, self.CARD_H, edge)
+        pyxel.rect(x + 2, y + 2, self.CARD_W - 4, self.CARD_H - 4, CREAM)
+        pyxel.rect(x + 2, y + 2, self.CARD_W - 4, 4, fill)
+        pen = ZoomPen(pyxel, x + self.CARD_W // 2, y + self.ICON_Y, 2)
+        getattr(self, self.ICONS[idx])(pen, 0, 0, t)
+        lx = x + self.CARD_W // 2 - len(label) * 2
+        pyxel.text(lx, y + self.LABEL_Y, label, edge)
+
+    def _draw_bars(self, t):
+        for (ax, ay), dirn in ((self.ARROW_L, -1), (self.ARROW_R, 1)):
+            bob = int(round(math.sin(t * 4.0 + (0.0 if dirn < 0 else math.pi)) * 1.6))
+            cxx = ax + dirn * bob
+            pyxel.circ(cxx, ay + 2, self.ARROW_VIS, MAROON)
+            pyxel.circ(cxx, ay, self.ARROW_VIS, CREAM)
+            pyxel.circb(cxx, ay, self.ARROW_VIS, MAROON)
+            pyxel.circb(cxx, ay, self.ARROW_VIS - 1, MAROON)
+            if dirn < 0:
+                pyxel.tri(cxx - 5, ay, cxx + 5, ay - 8, cxx + 5, ay + 8, CRIMSON)
+            else:
+                pyxel.tri(cxx + 5, ay, cxx - 5, ay - 8, cxx - 5, ay + 8, CRIMSON)
+        # twelve little position dots (one per game, no numbers)
+        L = len(self.TILES)
+        x0 = 120.0 - (L - 1) * self.DOT_GAP / 2.0
+        for i in range(L):
+            dx = int(round(x0 + i * self.DOT_GAP))
+            if i == self.sel:
+                pyxel.circ(dx, self.DOT_Y, 4, WHITE)
+                pyxel.circ(dx, self.DOT_Y, 3, CRIMSON)
+                pyxel.pset(dx - 1, self.DOT_Y - 1, WHITE)
+            else:
+                pyxel.circ(dx, self.DOT_Y, 2, MAROON)
+
+    def draw(self):
+        t = self.app.time
+        draw_day_bg(t, self.clouds, FLOWERS, TUFTS)
+        self.app.big_text("PUNI PLAYROOM", 120, 11, YELLOW, scale=2, shadow=BROWN)
+        sparkle(56, 10, YELLOW if (self.frame // 6) % 2 == 0 else WHITE, 2)
+        sparkle(184, 10, YELLOW if (self.frame // 6 + 1) % 2 == 0 else WHITE, 2)
+
+        L = len(self.TILES)
+        center_k = int(round(self.pos if self.drag is not None else self.target))
+        k0 = int(math.floor(self.pos)) - 1
+        for k in range(k0, k0 + 4):
+            if k == center_k:
+                continue
+            cx = 120.0 + (k - self.pos) * self.SPACING
+            if cx + self.CARD_W * 0.5 < -6.0 or cx - self.CARD_W * 0.5 > WIDTH + 6.0:
+                continue
+            self._draw_card(k % L, cx, False, t)
+        cx = 120.0 + (center_k - self.pos) * self.SPACING
+        if cx + self.CARD_W * 0.5 > -6.0 and cx - self.CARD_W * 0.5 < WIDTH + 6.0:
+            self._draw_card(self.sel, cx, True, t)
+
+        self._draw_bars(t)
+
+        # gentle pointing-hand hint when the deck is resting and nobody is touching
+        if (self.idle_t > self.HINT_DELAY and self.drag is None
+                and abs(self.target - self.pos) < 0.05):
+            bob = int(round(math.sin(t * 6.0) * 2.5))
+            hx, hy = 120 + 34, self.CARD_Y + 60 + bob
+            pyxel.circ(hx + 6, hy + 7, 11, YELLOW)
+            pyxel.circb(hx + 6, hy + 7, 11, WHITE)
+            self.blit("hand", hx, hy)
+        self._draw_particles()
+
+    # ---- picture-card icons (drawn at 2x through a ZoomPen) --------------
+
+    def _icon_poke(self, g, cx, cy, t):
+        g.circ(cx, cy + 1, 14, CRIMSON)
+        g.circ(cx, cy + 1, 12, PINK)
+        g.elli(cx - 5, cy + 4, 11, 7, CREAM)
+        g.line(cx, cy - 11, cx - 3, cy - 15, CRIMSON)
+        g.circ(cx - 4, cy - 15, 2, CRIMSON)
         for sx in (-1, 1):
-            pyxel.circ(cx + sx * 5, cy - 1, 2, NAVY)
-            pyxel.pset(cx + sx * 5 - 1, cy - 2, WHITE)
-        pyxel.line(cx - 4, cy + 4, cx - 2, cy + 6, NAVY)
-        pyxel.line(cx - 2, cy + 6, cx, cy + 4, NAVY)
-        pyxel.line(cx, cy + 4, cx + 2, cy + 6, NAVY)
-        pyxel.line(cx + 2, cy + 6, cx + 4, cy + 4, NAVY)
+            g.circ(cx + sx * 5, cy - 1, 2, NAVY)
+            g.pset(cx + sx * 5 - 1, cy - 2, WHITE)
+        g.line(cx - 4, cy + 4, cx - 2, cy + 6, NAVY)
+        g.line(cx - 2, cy + 6, cx, cy + 4, NAVY)
+        g.line(cx, cy + 4, cx + 2, cy + 6, NAVY)
+        g.line(cx + 2, cy + 6, cx + 4, cy + 4, NAVY)
         fx, fy = cx - 8, cy - 9
         for ox, oy in ((0, -3), (3, -1), (2, 2), (-2, 2), (-3, -1)):
-            pyxel.circ(fx + ox, fy + oy, 2, WHITE)
-        pyxel.circ(fx, fy, 2, YELLOW)
-        sparkle(cx + 13, cy - 8, YELLOW, 2)
+            g.circ(fx + ox, fy + oy, 2, WHITE)
+        g.circ(fx, fy, 2, YELLOW)
+        sparkle(cx + 13, cy - 8, YELLOW, 2, g=g)
 
-    def _icon_balloon(self, cx, cy, bx, by, r, fill, edge):
-        pyxel.elli(bx - r, by - int(r * 1.15), r * 2, int(r * 2.3), edge)
-        pyxel.elli(bx - r + 1, by - int(r * 1.15) + 1, r * 2 - 2, int(r * 2.3) - 2, fill)
-        pyxel.circ(bx - r // 3, by - r // 2, max(1, r // 4), WHITE)
-        pyxel.tri(bx - 2, by + int(r * 1.15), bx + 2, by + int(r * 1.15),
+    def _icon_balloon(self, g, cx, cy, bx, by, r, fill, edge):
+        g.elli(bx - r, by - int(r * 1.15), r * 2, int(r * 2.3), edge)
+        g.elli(bx - r + 1, by - int(r * 1.15) + 1, r * 2 - 2, int(r * 2.3) - 2, fill)
+        g.circ(bx - r // 3, by - r // 2, max(1, r // 4), WHITE)
+        g.tri(bx - 2, by + int(r * 1.15), bx + 2, by + int(r * 1.15),
                   bx, by + int(r * 1.15) + 3, edge)
-        pyxel.line(bx, by + int(r * 1.15) + 3, bx + 1, by + int(r * 1.5) + 2, SLATE)
+        g.line(bx, by + int(r * 1.15) + 3, bx + 1, by + int(r * 1.5) + 2, SLATE)
 
-    def _icon_balloons(self, cx, cy, t):
+    def _icon_balloons(self, g, cx, cy, t):
         sw = int(round(math.sin(t * 2.0) * 1.5))
-        self._icon_balloon(cx, cy, cx - 8 + sw, cy - 2, 6, MINT, TEAL)
-        self._icon_balloon(cx, cy, cx + 8 - sw, cy - 4, 6, YELLOW, BROWN)
-        self._icon_balloon(cx, cy, cx + 0 + sw, cy + 2, 6, PINK, CRIMSON)
+        self._icon_balloon(g, cx, cy, cx - 8 + sw, cy - 2, 6, MINT, TEAL)
+        self._icon_balloon(g, cx, cy, cx + 8 - sw, cy - 4, 6, YELLOW, BROWN)
+        self._icon_balloon(g, cx, cy, cx + 0 + sw, cy + 2, 6, PINK, CRIMSON)
 
-    def _icon_scribble(self, cx, cy, t):
-        pyxel.rect(cx - 15, cy - 10, 30, 21, SLATE)
-        pyxel.rect(cx - 13, cy - 9, 26, 19, WHITE)
+    def _icon_scribble(self, g, cx, cy, t):
+        g.rect(cx - 15, cy - 10, 30, 21, SLATE)
+        g.rect(cx - 13, cy - 9, 26, 19, WHITE)
         cols = (CRIMSON, YELLOW, TEAL, BLUE, PURPLE)
         for k, col in enumerate(cols):
             pts = []
@@ -4044,286 +4233,215 @@ class MenuActivity(Activity):
                 yy = cy + 5 - k * 2.6 + math.sin(i * 1.3 + k + t * 1.5) * 1.6
                 pts.append((int(round(xx)), int(round(yy))))
             for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-                pyxel.line(x0, y0, x1, y1, col)
-        pyxel.rect(cx + 8, cy + 2, 12, 5, BLUE)
-        pyxel.rect(cx + 18, cy + 2, 3, 5, CRIMSON)
-        pyxel.pset(cx + 10, cy + 3, WHITE)
-        pyxel.line(cx + 8, cy + 2, cx + 5, cy + 4, BLUE)
+                g.line(x0, y0, x1, y1, col)
+        g.rect(cx + 8, cy + 2, 12, 5, BLUE)
+        g.rect(cx + 18, cy + 2, 3, 5, CRIMSON)
+        g.pset(cx + 10, cy + 3, WHITE)
+        g.line(cx + 8, cy + 2, cx + 5, cy + 4, BLUE)
 
-    def _icon_bubbles(self, cx, cy, t):
+    def _icon_bubbles(self, g, cx, cy, t):
         for sx in (-1, 1):
             ex = cx + sx * 6
-            pyxel.elli(ex - 4, cy - 18, 8, 15, SLATE)
-            pyxel.elli(ex - 3, cy - 17, 6, 13, WHITE)
-            pyxel.elli(ex - 1, cy - 14, 3, 8, PINK)
-        pyxel.elli(cx - 14, cy - 4, 28, 22, SLATE)
-        pyxel.elli(cx - 12, cy - 2, 24, 18, WHITE)
+            g.elli(ex - 4, cy - 18, 8, 15, SLATE)
+            g.elli(ex - 3, cy - 17, 6, 13, WHITE)
+            g.elli(ex - 1, cy - 14, 3, 8, PINK)
+        g.elli(cx - 14, cy - 4, 28, 22, SLATE)
+        g.elli(cx - 12, cy - 2, 24, 18, WHITE)
         for sx in (-1, 1):
-            pyxel.circ(cx + sx * 5, cy + 3, 2, NAVY)
-            pyxel.pset(cx + sx * 5 - 1, cy + 2, WHITE)
-        pyxel.circ(cx - 8, cy + 8, 2, PINK)
-        pyxel.circ(cx + 8, cy + 8, 2, PINK)
-        pyxel.elli(cx - 2, cy + 6, 4, 3, PINK)
-        pyxel.line(cx, cy + 9, cx - 2, cy + 11, NAVY)
-        pyxel.line(cx, cy + 9, cx + 2, cy + 11, NAVY)
+            g.circ(cx + sx * 5, cy + 3, 2, NAVY)
+            g.pset(cx + sx * 5 - 1, cy + 2, WHITE)
+        g.circ(cx - 8, cy + 8, 2, PINK)
+        g.circ(cx + 8, cy + 8, 2, PINK)
+        g.elli(cx - 2, cy + 6, 4, 3, PINK)
+        g.line(cx, cy + 9, cx - 2, cy + 11, NAVY)
+        g.line(cx, cy + 9, cx + 2, cy + 11, NAVY)
         bump = int(round(math.sin(t * 3.0) * 1.5))
-        draw_bubble(cx - 14, cy - 9 + bump, 4, WHITE, SLATE)
-        draw_bubble(cx + 14, cy - 10 - bump, 5, WHITE, SLATE)
-        draw_bubble(cx + 15, cy + 5 + bump, 3, WHITE, SLATE)
-        draw_bubble(cx - 15, cy + 4 - bump, 2, WHITE, SLATE)
+        draw_bubble(cx - 14, cy - 9 + bump, 4, WHITE, SLATE, g=g)
+        draw_bubble(cx + 14, cy - 10 - bump, 5, WHITE, SLATE, g=g)
+        draw_bubble(cx + 15, cy + 5 + bump, 3, WHITE, SLATE, g=g)
+        draw_bubble(cx - 15, cy + 4 - bump, 2, WHITE, SLATE, g=g)
 
-    def _block_icon(self, cx, cy, fill, edge, sym):
-        pyxel.rect(cx - 11, cy - 4, 24, 10, edge)
-        pyxel.rect(cx - 10, cy - 3, 22, 8, fill)
+    def _block_icon(self, g, cx, cy, fill, edge, sym):
+        g.rect(cx - 11, cy - 4, 24, 10, edge)
+        g.rect(cx - 10, cy - 3, 22, 8, fill)
         if sym == 0:
-            sparkle(cx + 1, cy + 1, WHITE, 2)
+            sparkle(cx + 1, cy + 1, WHITE, 2, g=g)
         elif sym == 1:
-            draw_heart(cx - 1, cy - 1, WHITE)
+            draw_heart(cx - 1, cy - 1, WHITE, g=g)
         else:
-            pyxel.circ(cx - 5, cy + 1, 2, WHITE)
-            pyxel.circ(cx + 5, cy + 1, 2, WHITE)
+            g.circ(cx - 5, cy + 1, 2, WHITE)
+            g.circ(cx + 5, cy + 1, 2, WHITE)
 
-    def _icon_blocks(self, cx, cy, t):
+    def _icon_blocks(self, g, cx, cy, t):
         wob = int(round(math.sin(t * 3.0) * 1.5))
-        self._block_icon(cx + wob, cy + 8, PINK, CRIMSON, 1)
-        self._block_icon(cx - wob // 2, cy - 3, YELLOW, BROWN, 2)
-        self._block_icon(cx + wob, cy - 14, MINT, TEAL, 0)
-        sparkle(cx + 18, cy - 16, YELLOW, 2)
-        sparkle(cx - 17, cy - 5, WHITE, 1)
+        self._block_icon(g, cx + wob, cy + 8, PINK, CRIMSON, 1)
+        self._block_icon(g, cx - wob // 2, cy - 3, YELLOW, BROWN, 2)
+        self._block_icon(g, cx + wob, cy - 14, MINT, TEAL, 0)
+        sparkle(cx + 18, cy - 16, YELLOW, 2, g=g)
+        sparkle(cx - 17, cy - 5, WHITE, 1, g=g)
 
-    def _icon_music(self, cx, cy, t):
+    def _icon_music(self, g, cx, cy, t):
         bx, by = cx - 3, cy + 3 + int(round(math.sin(t * 4.0) * 1.0))
-        pyxel.circ(bx, by, 13, NAVY)
-        pyxel.circ(bx, by, 11, CRIMSON)
+        g.circ(bx, by, 13, NAVY)
+        g.circ(bx, by, 11, CRIMSON)
         for k in range(6):
             ang = k * math.tau / 6.0 + 0.4
-            pyxel.pset(bx + int(math.cos(ang) * 12), by + int(math.sin(ang) * 12), YELLOW)
-        pyxel.circ(bx, by - 1, 8, BROWN)
-        pyxel.circ(bx, by - 2, 7, CREAM)
-        pyxel.circ(bx - 3, by - 3, 1, NAVY)
-        pyxel.circ(bx + 3, by - 3, 1, NAVY)
-        pyxel.line(bx - 2, by, bx, by + 2, NAVY)
-        pyxel.line(bx, by + 2, bx + 2, by, NAVY)
-        pyxel.circ(bx - 5, by, 1, PINK)
-        pyxel.circ(bx + 5, by, 1, PINK)
-        draw_note(cx + 10, cy - 6, WHITE)
-        draw_note(cx + 15, cy + 2, YELLOW)
-        sparkle(cx - 13, cy - 9, WHITE, 1)
+            g.pset(bx + int(math.cos(ang) * 12), by + int(math.sin(ang) * 12), YELLOW)
+        g.circ(bx, by - 1, 8, BROWN)
+        g.circ(bx, by - 2, 7, CREAM)
+        g.circ(bx - 3, by - 3, 1, NAVY)
+        g.circ(bx + 3, by - 3, 1, NAVY)
+        g.line(bx - 2, by, bx, by + 2, NAVY)
+        g.line(bx, by + 2, bx + 2, by, NAVY)
+        g.circ(bx - 5, by, 1, PINK)
+        g.circ(bx + 5, by, 1, PINK)
+        draw_note(cx + 10, cy - 6, WHITE, g=g)
+        draw_note(cx + 15, cy + 2, YELLOW, g=g)
+        sparkle(cx - 13, cy - 9, WHITE, 1, g=g)
 
-    def _icon_peekaboo(self, cx, cy, t):
+    def _icon_peekaboo(self, g, cx, cy, t):
         x = cx + int(round(math.sin(t * 2.4) * 1.2))
         # Kero peeking over a leafy bush
         for sx in (-1, 1):
             ex = x + sx * 5
-            pyxel.circ(ex, cy - 9, 5, TEAL)
-            pyxel.circ(ex, cy - 9, 4, MINT)
-            pyxel.circ(ex - sx, cy - 9, 2, WHITE)
-            pyxel.circ(ex - sx, cy - 8, 1, NAVY)
-        pyxel.elli(x - 11, cy - 10, 22, 19, TEAL)
-        pyxel.elli(x - 9, cy - 9, 18, 17, MINT)
-        pyxel.line(x - 5, cy - 1, x - 2, cy + 2, NAVY)
-        pyxel.line(x - 2, cy + 2, x, cy + 3, NAVY)
-        pyxel.line(x, cy + 3, x + 2, cy + 2, NAVY)
-        pyxel.line(x + 2, cy + 2, x + 5, cy - 1, NAVY)
-        pyxel.circ(x - 8, cy - 3, 2, PINK)
-        pyxel.circ(x + 8, cy - 3, 2, PINK)
+            g.circ(ex, cy - 9, 5, TEAL)
+            g.circ(ex, cy - 9, 4, MINT)
+            g.circ(ex - sx, cy - 9, 2, WHITE)
+            g.circ(ex - sx, cy - 8, 1, NAVY)
+        g.elli(x - 11, cy - 10, 22, 19, TEAL)
+        g.elli(x - 9, cy - 9, 18, 17, MINT)
+        g.line(x - 5, cy - 1, x - 2, cy + 2, NAVY)
+        g.line(x - 2, cy + 2, x, cy + 3, NAVY)
+        g.line(x, cy + 3, x + 2, cy + 2, NAVY)
+        g.line(x + 2, cy + 2, x + 5, cy - 1, NAVY)
+        g.circ(x - 8, cy - 3, 2, PINK)
+        g.circ(x + 8, cy - 3, 2, PINK)
         blobs = ((-9, 8, 6), (0, 6, 7), (9, 8, 6))
         for ox, oy, r in blobs:
-            pyxel.circ(cx + ox, cy + oy, r + 2, TEAL)
+            g.circ(cx + ox, cy + oy, r + 2, TEAL)
         for ox, oy, r in blobs:
-            pyxel.circ(cx + ox, cy + oy, r, MINT)
-        pyxel.circ(cx - 10, cy + 7, 2, WHITE)
-        pyxel.pset(cx - 10, cy + 7, YELLOW)
-        pyxel.circ(cx + 10, cy + 9, 2, PINK)
-        pyxel.pset(cx + 10, cy + 9, YELLOW)
-        sparkle(cx + 16, cy - 13, YELLOW, 1)
+            g.circ(cx + ox, cy + oy, r, MINT)
+        g.circ(cx - 10, cy + 7, 2, WHITE)
+        g.pset(cx - 10, cy + 7, YELLOW)
+        g.circ(cx + 10, cy + 9, 2, PINK)
+        g.pset(cx + 10, cy + 9, YELLOW)
+        sparkle(cx + 16, cy - 13, YELLOW, 1, g=g)
 
-    def _icon_coloring(self, cx, cy, t):
+    def _icon_coloring(self, g, cx, cy, t):
         # painter's palette
-        pyxel.elli(cx - 17, cy - 11, 34, 24, MAROON)
-        pyxel.elli(cx - 15, cy - 9, 30, 20, WHITE)
-        pyxel.circ(cx + 8, cy + 4, 4, NAVY)
-        pyxel.circ(cx + 8, cy + 4, 3, CREAM)
+        g.elli(cx - 17, cy - 11, 34, 24, MAROON)
+        g.elli(cx - 15, cy - 9, 30, 20, WHITE)
+        g.circ(cx + 8, cy + 4, 4, NAVY)
+        g.circ(cx + 8, cy + 4, 3, CREAM)
         for ox, oy, col in ((-9, -3, CRIMSON), (-2, -6, YELLOW), (5, -4, MINT),
                             (-8, 4, SLATE), (-1, 5, PINK)):
-            pyxel.circ(cx + ox, cy + oy, 3, col)
-            pyxel.pset(cx + ox - 1, cy + oy - 1, WHITE)
+            g.circ(cx + ox, cy + oy, 3, col)
+            g.pset(cx + ox - 1, cy + oy - 1, WHITE)
         # paintbrush
-        pyxel.line(cx + 5, cy + 13, cx + 13, cy + 3, MAROON)
-        pyxel.line(cx + 6, cy + 13, cx + 14, cy + 3, BROWN)
-        pyxel.circ(cx + 14, cy + 2, 3, NAVY)
-        pyxel.circ(cx + 14, cy + 2, 2, SLATE)
-        sparkle(cx - 16, cy - 13, YELLOW, 1)
+        g.line(cx + 5, cy + 13, cx + 13, cy + 3, MAROON)
+        g.line(cx + 6, cy + 13, cx + 14, cy + 3, BROWN)
+        g.circ(cx + 14, cy + 2, 3, NAVY)
+        g.circ(cx + 14, cy + 2, 2, SLATE)
+        sparkle(cx - 16, cy - 13, YELLOW, 1, g=g)
 
-    def _icon_mole(self, cx, cy, t):
+    def _icon_mole(self, g, cx, cy, t):
         my = cy + int(round(math.sin(t * 3.0) * 1.0))
-        pyxel.elli(cx - 17, cy + 8, 34, 10, MAROON)
-        pyxel.elli(cx - 13, cy + 8, 26, 6, NAVY)
-        pyxel.elli(cx - 11, my - 12, 22, 25, NAVY)
-        pyxel.elli(cx - 9, my - 10, 18, 21, MAROON)
-        pyxel.elli(cx - 6, my - 3, 12, 10, CREAM)
-        pyxel.circ(cx - 4, my - 5, 1, NAVY)
-        pyxel.circ(cx + 4, my - 5, 1, NAVY)
-        pyxel.circ(cx, my - 1, 2, CRIMSON)
-        pyxel.pset(cx - 1, my - 2, WHITE)
-        pyxel.line(cx - 2, my + 3, cx, my + 5, NAVY)
-        pyxel.line(cx, my + 5, cx + 2, my + 3, NAVY)
-        pyxel.elli(cx - 13, cy + 8, 26, 6, NAVY)
+        g.elli(cx - 17, cy + 8, 34, 10, MAROON)
+        g.elli(cx - 13, cy + 8, 26, 6, NAVY)
+        g.elli(cx - 11, my - 12, 22, 25, NAVY)
+        g.elli(cx - 9, my - 10, 18, 21, MAROON)
+        g.elli(cx - 6, my - 3, 12, 10, CREAM)
+        g.circ(cx - 4, my - 5, 1, NAVY)
+        g.circ(cx + 4, my - 5, 1, NAVY)
+        g.circ(cx, my - 1, 2, CRIMSON)
+        g.pset(cx - 1, my - 2, WHITE)
+        g.line(cx - 2, my + 3, cx, my + 5, NAVY)
+        g.line(cx, my + 5, cx + 2, my + 3, NAVY)
+        g.elli(cx - 13, cy + 8, 26, 6, NAVY)
         for sx in (-11, 11):
-            pyxel.circ(cx + sx, cy + 8, 3, MAROON)
-            pyxel.circ(cx + sx, cy + 8, 2, CREAM)
+            g.circ(cx + sx, cy + 8, 3, MAROON)
+            g.circ(cx + sx, cy + 8, 2, CREAM)
         top = my - 12
-        pyxel.line(cx, top, cx, top - 3, TEAL)
-        pyxel.elli(cx + 1, top - 5, 5, 3, MINT)
-        pyxel.elli(cx - 5, top - 5, 5, 3, MINT)
-        sparkle(cx + 16, cy - 12, YELLOW, 1)
+        g.line(cx, top, cx, top - 3, TEAL)
+        g.elli(cx + 1, top - 5, 5, 3, MINT)
+        g.elli(cx - 5, top - 5, 5, 3, MINT)
+        sparkle(cx + 16, cy - 12, YELLOW, 1, g=g)
 
-    def _icon_target(self, cx, cy, t):
+    def _icon_target(self, g, cx, cy, t):
         sw = int(round(math.sin(t * 2.4) * 1.2))
         x, y = cx + sw, cy + 2
-        pyxel.rect(cx - 12, cy - 18, 24, 3, MAROON)
-        pyxel.rect(cx - 12, cy - 18, 24, 1, BROWN)
-        pyxel.line(cx, cy - 15, x, y - 14, MAROON)
-        pyxel.circ(x, y, 15, NAVY)
-        pyxel.circ(x, y, 14, WHITE)
-        pyxel.circ(x, y, 10, CRIMSON)
-        pyxel.circ(x, y, 6, WHITE)
-        pyxel.circ(x, y, 3, YELLOW)
+        g.rect(cx - 12, cy - 18, 24, 3, MAROON)
+        g.rect(cx - 12, cy - 18, 24, 1, BROWN)
+        g.line(cx, cy - 15, x, y - 14, MAROON)
+        g.circ(x, y, 15, NAVY)
+        g.circ(x, y, 14, WHITE)
+        g.circ(x, y, 10, CRIMSON)
+        g.circ(x, y, 6, WHITE)
+        g.circ(x, y, 3, YELLOW)
         for sx in (-1, 1):
-            pyxel.pset(x + sx * 8, y - 3, WHITE)
-            pyxel.pset(x + sx * 7, y - 4, WHITE)
+            g.pset(x + sx * 8, y - 3, WHITE)
+            g.pset(x + sx * 7, y - 4, WHITE)
         bx = cx - 17 + int(round(abs(math.sin(t * 3.0)) * 2.0))
-        pyxel.circ(bx, cy + 14, 3, NAVY)
-        pyxel.circ(bx, cy + 14, 2, SLATE)
-        pyxel.pset(bx - 1, cy + 13, WHITE)
-        sparkle(cx + 17, cy - 11, YELLOW, 1)
+        g.circ(bx, cy + 14, 3, NAVY)
+        g.circ(bx, cy + 14, 2, SLATE)
+        g.pset(bx - 1, cy + 13, WHITE)
+        sparkle(cx + 17, cy - 11, YELLOW, 1, g=g)
 
-    def _icon_aquarium(self, cx, cy, t):
+    def _icon_aquarium(self, g, cx, cy, t):
         bob = int(round(math.sin(t * 2.6) * 1.0))
-        pyxel.rect(cx - 7, cy - 15, 14, 4, NAVY)
-        pyxel.rect(cx - 6, cy - 14, 12, 2, WHITE)
-        pyxel.circ(cx, cy + 3, 15, NAVY)
-        pyxel.circ(cx, cy + 3, 14, WHITE)
-        pyxel.circ(cx, cy + 3, 12, SLATE)
-        pyxel.elli(cx - 9, cy - 7, 18, 5, LGRAY)
+        g.rect(cx - 7, cy - 15, 14, 4, NAVY)
+        g.rect(cx - 6, cy - 14, 12, 2, WHITE)
+        g.circ(cx, cy + 3, 15, NAVY)
+        g.circ(cx, cy + 3, 14, WHITE)
+        g.circ(cx, cy + 3, 12, SLATE)
+        g.elli(cx - 9, cy - 7, 18, 5, LGRAY)
         fx = cx - 1 + int(round(math.sin(t * 2.0) * 1.0))
         fy = cy + 4 + bob
-        pyxel.tri(fx - 4, fy - 1, fx - 4, fy + 4, fx - 10, fy + 1, MAROON)
-        pyxel.elli(fx - 7, fy - 4, 14, 9, NAVY)
-        pyxel.elli(fx - 6, fy - 3, 12, 7, YELLOW)
-        pyxel.circ(fx + 3, fy - 1, 1, NAVY)
-        pyxel.pset(fx + 4, fy + 1, BROWN)
+        g.tri(fx - 4, fy - 1, fx - 4, fy + 4, fx - 10, fy + 1, MAROON)
+        g.elli(fx - 7, fy - 4, 14, 9, NAVY)
+        g.elli(fx - 6, fy - 3, 12, 7, YELLOW)
+        g.circ(fx + 3, fy - 1, 1, NAVY)
+        g.pset(fx + 4, fy + 1, BROWN)
         by = cy - 3 - (int(t * 9.0) % 5)
-        pyxel.circb(cx + 7, by, 2, WHITE)
-        pyxel.pset(cx + 6, by - 1, WHITE)
-        pyxel.circb(cx + 9, by - 4 - (int(t * 6.0) % 3), 1, WHITE)
-        sparkle(cx + 16, cy - 12, YELLOW, 1)
+        g.circb(cx + 7, by, 2, WHITE)
+        g.pset(cx + 6, by - 1, WHITE)
+        g.circb(cx + 9, by - 4 - (int(t * 6.0) % 3), 1, WHITE)
+        sparkle(cx + 16, cy - 12, YELLOW, 1, g=g)
 
-    def _icon_drive(self, cx, cy, t):
+    def _icon_drive(self, g, cx, cy, t):
         hop = abs(math.sin(t * 3.2)) * 2.0
         y = int(round(cy - 2 - hop))
         x = cx + int(round(math.sin(t * 2.2) * 1.0))
         # road
-        pyxel.rect(cx - 18, cy + 11, 36, 3, BLUE)
+        g.rect(cx - 18, cy + 11, 36, 3, BLUE)
         for dx in (-15, -3, 9):
-            pyxel.rect(cx + dx, cy + 12, 6, 1, YELLOW)
+            g.rect(cx + dx, cy + 12, 6, 1, YELLOW)
         # ground shadow
-        pyxel.elli(x - 11, cy + 8, 22, 4, GRAY)
+        g.elli(x - 11, cy + 8, 22, 4, GRAY)
         # Puni peeking out (the car body hides the lower half)
-        pyxel.circ(x - 4, y - 5, 6, CRIMSON)
-        pyxel.circ(x - 4, y - 5, 5, PINK)
-        pyxel.pset(x - 6, y - 6, NAVY)
-        pyxel.pset(x - 2, y - 6, NAVY)
+        g.circ(x - 4, y - 5, 6, CRIMSON)
+        g.circ(x - 4, y - 5, 5, PINK)
+        g.pset(x - 6, y - 6, NAVY)
+        g.pset(x - 2, y - 6, NAVY)
         # windshield
-        pyxel.rect(x + 3, y - 9, 8, 9, NAVY)
-        pyxel.rect(x + 4, y - 8, 6, 7, SLATE)
-        pyxel.line(x + 5, y - 7, x + 5, y - 4, WHITE)
+        g.rect(x + 3, y - 9, 8, 9, NAVY)
+        g.rect(x + 4, y - 8, 6, 7, SLATE)
+        g.line(x + 5, y - 7, x + 5, y - 4, WHITE)
         # car body
-        pyxel.elli(x - 15, y - 3, 30, 12, NAVY)
-        pyxel.elli(x - 13, y - 2, 26, 10, CRIMSON)
-        pyxel.elli(x - 10, y - 1, 13, 3, PINK)
-        draw_star(x - 2, y + 2, 2, YELLOW, WHITE)
+        g.elli(x - 15, y - 3, 30, 12, NAVY)
+        g.elli(x - 13, y - 2, 26, 10, CRIMSON)
+        g.elli(x - 10, y - 1, 13, 3, PINK)
+        draw_star(x - 2, y + 2, 2, YELLOW, WHITE, g=g)
         # wheels
         for wx in (x - 8, x + 8):
-            pyxel.circ(wx, y + 8, 4, NAVY)
-            pyxel.circ(wx, y + 8, 2, LGRAY)
-            pyxel.pset(wx, y + 8, NAVY)
-        sparkle(cx + 16, cy - 12, YELLOW, 1)
+            g.circ(wx, y + 8, 4, NAVY)
+            g.circ(wx, y + 8, 2, LGRAY)
+            g.pset(wx, y + 8, NAVY)
+        sparkle(cx + 16, cy - 12, YELLOW, 1, g=g)
 
     ICONS = ("_icon_poke", "_icon_balloons", "_icon_scribble", "_icon_bubbles",
              "_icon_blocks", "_icon_music", "_icon_peekaboo", "_icon_coloring",
              "_icon_mole", "_icon_target", "_icon_aquarium", "_icon_drive")
-
-    def _tile_bob(self, i, t):
-        bob = int(round(math.sin(t * 2.2 + i * 0.9) * 1.2))
-        if i == self.sel:
-            bob -= 2
-        return bob
-
-    def _draw_tile_shadow(self, i, t, off):
-        x, y = self._tile_xy(i)
-        x += off
-        y += self._tile_bob(i, t)
-        pyxel.rect(x + 3, y + 4, self.TILE_W, self.TILE_H, BROWN)
-
-    def _draw_tile(self, i, t, off):
-        label, scene_idx, fill, edge = self.TILES[i]
-        x, y = self._tile_xy(i)
-        x += off
-        bob = self._tile_bob(i, t)
-        if i == self.sel:
-            pulse = 1 if (self.frame // 8) % 2 == 0 else 0
-            pyxel.rectb(x - 4 - pulse, y - 4 - pulse + bob,
-                        self.TILE_W + 8 + pulse * 2, self.TILE_H + 8 + pulse * 2, YELLOW)
-            pyxel.rectb(x - 5 - pulse, y - 5 - pulse + bob,
-                        self.TILE_W + 10 + pulse * 2, self.TILE_H + 10 + pulse * 2, WHITE)
-        pyxel.rect(x, y + bob, self.TILE_W, self.TILE_H, edge)
-        pyxel.rect(x + 2, y + 2 + bob, self.TILE_W - 4, self.TILE_H - 4, CREAM)
-        pyxel.rect(x + 2, y + 2 + bob, self.TILE_W - 4, 4, fill)
-        cx, cy = x + self.TILE_W // 2, y + 25 + bob
-        getattr(self, self.ICONS[i])(cx, cy, t)
-        lx = x + self.TILE_W // 2 - len(label) * 2
-        pyxel.text(lx, y + 46 + bob, label, edge)
-
-    def _draw_bar(self, t):
-        # big soft round arrows
-        for (ax, ay), dirn in ((self.ARROW_L, -1), (self.ARROW_R, 1)):
-            bob = int(round(math.sin(t * 4.0 + (0.0 if dirn < 0 else math.pi)) * 1.6))
-            cx = ax + dirn * bob
-            pyxel.circ(cx, ay + 1, 10, BROWN)
-            pyxel.circ(cx, ay, 10, CREAM)
-            pyxel.circb(cx, ay, 10, MAROON)
-            pyxel.circb(cx, ay, 9, MAROON)
-            if dirn < 0:
-                pyxel.tri(cx - 4, ay, cx + 4, ay - 6, cx + 4, ay + 6, CRIMSON)
-            else:
-                pyxel.tri(cx + 4, ay, cx - 4, ay - 6, cx - 4, ay + 6, CRIMSON)
-        # page dots
-        for p in range(self.PAGES):
-            dx = self.DOT_XS[p]
-            if p == self.page:
-                pyxel.circ(dx, self.DOT_Y, 6, WHITE)
-                pyxel.circ(dx, self.DOT_Y, 5, CRIMSON)
-                pyxel.pset(dx - 2, self.DOT_Y - 2, WHITE)
-            else:
-                pyxel.circ(dx, self.DOT_Y, 4, LGRAY)
-                pyxel.circb(dx, self.DOT_Y, 4, MAROON)
-
-    def draw(self):
-        t = self.app.time
-        draw_day_bg(t, self.clouds, FLOWERS, TUFTS)
-        self.app.big_text("PUNI PLAYROOM", 120, 15, YELLOW, scale=2, shadow=BROWN)
-        sparkle(60, 14, YELLOW if (self.frame // 6) % 2 == 0 else WHITE, 2)
-        sparkle(180, 14, YELLOW if (self.frame // 6 + 1) % 2 == 0 else WHITE, 2)
-        off = int(round(self._slide_offset()))
-        first = self.page * self.PER_PAGE
-        tiles = range(first, min(first + self.PER_PAGE, len(self.TILES)))
-        for i in tiles:
-            self._draw_tile_shadow(i, t, off)
-        for i in tiles:
-            self._draw_tile(i, t, off)
-        self._draw_bar(t)
-        self._draw_particles()
 
 
 # ---------------------------------------------------------------------------
@@ -4357,6 +4475,8 @@ class App:
         # Swallow the stray click that dismisses the web runtime's start prompt
         # (on touch screens that same tap can arrive on the canvas).
         self.lock_t = 0.45
+        # Active iris transition (None when no screen change is in progress).
+        self.wipe = None
 
         self.menu = MenuActivity(self)
         # scene indices: 0 menu, 1..6 first page, 7..12 second page
@@ -4513,12 +4633,55 @@ class App:
     # -------------------------------------------------------------- scenes
 
     def open_scene(self, index):
+        """Switch scenes immediately (used by tests and by the wipe itself)."""
         if index == self.scene_index:
             return
         self.scene_index = index
         self.scene = self.scenes[index]
         self.sfx_q = []
         self.scene.enter()
+
+    def start_wipe(self, index, x, y, col):
+        """Switch scenes behind a friendly expanding / shrinking iris."""
+        if self.wipe is not None or index == self.scene_index:
+            return
+        self.wipe = {
+            "t": 0.0, "phase": 0, "index": index,
+            "x": float(x), "y": float(y), "col": col,
+        }
+
+    def _update_wipe(self, dt):
+        w = self.wipe
+        w["t"] += dt
+        if w["phase"] == 0 and w["t"] >= WIPE_GROW:
+            w["phase"] = 1
+            w["t"] = 0.0
+            self.open_scene(w["index"])
+        elif w["phase"] == 1 and w["t"] >= WIPE_SHRINK:
+            self.wipe = None
+
+    def _wipe_radius(self):
+        w = self.wipe
+        if w is None:
+            return 0.0
+        if w["phase"] == 0:
+            u = clamp(w["t"] / WIPE_GROW, 0.0, 1.0)
+            return WIPE_RMAX * (u * u * (3.0 - 2.0 * u))
+        u = clamp(w["t"] / WIPE_SHRINK, 0.0, 1.0)
+        return WIPE_RMAX * (1.0 - u * u * (3.0 - 2.0 * u))
+
+    def _draw_wipe(self):
+        w = self.wipe
+        if w is None:
+            return
+        r = int(round(self._wipe_radius()))
+        if r <= 0:
+            return
+        x, y = int(round(w["x"])), int(round(w["y"]))
+        pyxel.circ(x, y, r, w["col"])
+        if r >= 3:
+            pyxel.circb(x, y, r, WHITE)
+            pyxel.circb(x, y, r - 2, WHITE)
 
     # -------------------------------------------------------------- update
 
@@ -4527,6 +4690,13 @@ class App:
         self.time += DT
         self._update_sfx_q()
         inp = self._read_input()
+
+        if self.wipe is not None:
+            # keep the visible scene alive, but ignore all input mid-transition
+            self._update_wipe(DT)
+            if self.wipe is None or self.wipe["phase"] == 1:
+                self.scene.update(DT, Inp())
+            return
 
         if self.lock_t > 0.0:
             self.lock_t = max(0.0, self.lock_t - DT)
@@ -4537,13 +4707,13 @@ class App:
             if self.scene_index == 0:
                 pyxel.quit()
             else:
-                self.open_scene(0)
+                self.start_wipe(0, HOME_X, HOME_Y, CREAM)
             return
 
         if self.scene_index != 0 and inp.pressed:
             if (inp.px - HOME_X) ** 2 + (inp.py - HOME_Y) ** 2 <= HOME_HIT ** 2:
                 self._play(3, SND_POP)
-                self.open_scene(0)
+                self.start_wipe(0, HOME_X, HOME_Y, CREAM)
                 return
 
         self.scene.update(DT, inp)
@@ -4568,6 +4738,7 @@ class App:
         self.scene.draw()
         if self.scene_index != 0:
             draw_home_icon(HOME_X, HOME_Y)
+        self._draw_wipe()
 
 
 # Every key / pad button that counts as "any button" in the activities.
