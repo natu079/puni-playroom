@@ -1,7 +1,7 @@
 """PUNI PLAYROOM - a gentle mini-game collection for little kids, made with Pyxel.
 
-Twelve no-fail activities starring the PUNI PUNI friends, on two pages
-of big picture cards:
+Nineteen no-fail activities starring the PUNI PUNI friends, on one big
+swipeable deck of picture cards:
   * POKE     - squish the six friends, collect flowers, bows and crowns
   * BALLOONS - pop floating balloons
   * SCRIBBLE - scribble rainbow crayon lines and magic stamps
@@ -14,6 +14,13 @@ of big picture cards:
   * TARGET   - throw soft balls at a bobbing, smiling bullseye
   * AQUARIUM - sprinkle food and feed five happy fish
   * DRIVE    - hop along the road in a little car and catch stars
+  * SHAPES   - match the big smiling shape to its hole in the board
+  * GARDEN   - water the little sprouts and watch five flowers bloom
+  * ROLL     - drop bouncy balls through a peg garden and play the pads
+  * PUCHI    - pop a big sheet of bubble wrap, finger-swipe or tap
+  * DANCE    - tap and the four friends dance under a starry disco ball
+  * SLIDE    - Puni slides down into the ball pit again and again
+  * DOKO     - find the friend shown in the bubble among six house windows
 
 Every activity works with a finger / mouse, and also with any key or pad
 button, so a 2-year-old cannot really get it wrong. Nothing to read, no
@@ -80,6 +87,9 @@ SND_PEEK = 26
 SND_BOING = 27
 SND_TOOT = 28
 SND_MUNCH = 29
+SND_WATER = 32
+SND_BELL = 33
+SND_WHEE = 34
 BGM_LEAD, BGM_BASS = 30, 31
 
 SPECIES = ("puni", "kero", "piyo", "usa", "kuma", "pen")
@@ -728,6 +738,15 @@ class Activity:
     def blit(self, name, x, y):
         u, v, w, h = SPR[name]
         pyxel.blt(int(x), int(y), pyxel.images[0], u, v, w, h, 0)
+
+    def draw_hand_hint(self, x, y, t=None):
+        """Bouncing pointing hand on a soft yellow spot: 'tap here'."""
+        tt = self.app.time if t is None else t
+        bob = int(round(math.sin(tt * 6.0) * 2.5))
+        hx, hy = int(round(x)) - 6, int(round(y)) - 7 + bob
+        pyxel.circ(hx + 6, hy + 7, 11, YELLOW)
+        pyxel.circb(hx + 6, hy + 7, 11, WHITE)
+        self.blit("hand", hx, hy)
 
 
 def draw_bubble(x, y, r, col=WHITE, hi=SLATE, g=None):
@@ -3868,6 +3887,1951 @@ class DriveActivity(Activity):
 
 
 # ---------------------------------------------------------------------------
+# Shared little drawing helper for the shape game (also used by the menu)
+# ---------------------------------------------------------------------------
+
+
+def draw_shape(g, kind, cx, cy, size, fill, edge=None, face=False):
+    """Draw one of the four friendly shapes (0 circle, 1 triangle, 2 square, 3 heart)."""
+    cx, cy, s = float(cx), float(cy), float(size)
+    if kind == 0:                                    # circle
+        if edge is not None:
+            g.circ(cx, cy, s + 2.5, edge)
+        g.circ(cx, cy, s, fill)
+        face_dx, face_y, mouth_y = s * 0.36, -s * 0.12, s * 0.3
+    elif kind == 1:                                  # triangle
+        top, base, half = cy - s * 1.02, cy + s * 0.86, s * 1.06
+        if edge is not None:
+            g.tri(cx, top - 4.0, cx - half - 4.0, base + 3.0, cx + half + 4.0, base + 3.0, edge)
+        g.tri(cx, top, cx - half, base, cx + half, base, fill)
+        face_dx, face_y, mouth_y = s * 0.36, s * 0.26, s * 0.56
+    elif kind == 2:                                  # square
+        half = s * 0.86
+        if edge is not None:
+            g.rect(cx - half - 3.0, cy - half - 3.0, (half + 3.0) * 2.0, (half + 3.0) * 2.0, edge)
+        g.rect(cx - half, cy - half, half * 2.0, half * 2.0, fill)
+        face_dx, face_y, mouth_y = s * 0.36, -s * 0.12, s * 0.3
+    else:                                            # heart
+        r = s * 0.52
+        dy = -s * 0.2
+        if edge is not None:
+            rr = r + 3.0
+            g.circ(cx - s * 0.42, cy + dy, rr, edge)
+            g.circ(cx + s * 0.42, cy + dy, rr, edge)
+            g.tri(cx - s * 0.92 - 3.0, cy + dy + 2.0, cx + s * 0.92 + 3.0, cy + dy + 2.0,
+                  cx, cy + s * 1.1 + 3.0, edge)
+        g.circ(cx - s * 0.42, cy + dy, r, fill)
+        g.circ(cx + s * 0.42, cy + dy, r, fill)
+        g.tri(cx - s * 0.9, cy + dy + 2.0, cx + s * 0.9, cy + dy + 2.0, cx, cy + s * 1.08, fill)
+        face_dx, face_y, mouth_y = s * 0.34, dy - s * 0.02, dy + s * 0.34
+    if face:
+        eye_r = max(1.0, s * 0.095)
+        for sx in (-1.0, 1.0):
+            g.circ(cx + sx * face_dx, face_y, eye_r, NAVY)
+            g.pset(cx + sx * face_dx - 1.0, face_y - 1.0, WHITE)
+            g.circ(cx + sx * (face_dx + s * 0.26), face_y + s * 0.3, max(1.0, s * 0.105), PINK)
+        g.line(cx - s * 0.27, mouth_y - s * 0.08, cx - s * 0.1, mouth_y + s * 0.08, NAVY)
+        g.line(cx - s * 0.1, mouth_y + s * 0.08, cx + s * 0.1, mouth_y + s * 0.08, NAVY)
+        g.line(cx + s * 0.1, mouth_y + s * 0.08, cx + s * 0.27, mouth_y - s * 0.08, NAVY)
+
+
+# ---------------------------------------------------------------------------
+# Activity 13: SHAPES - find the hole that matches the big shape
+# ---------------------------------------------------------------------------
+
+
+class ShapesActivity(Activity):
+    """A friendly shape-matching board: four slots, one big smiling shape."""
+
+    FILLS = (YELLOW, MINT, PINK, CRIMSON)
+    SLOT_XS = (45.0, 95.0, 145.0, 195.0)
+    SLOT_Y = 138.0
+    HOLE_R = 21.0
+    BOARD_X, BOARD_Y, BOARD_W, BOARD_H = 76, 24, 88, 66
+    SHAPE_CX, SHAPE_CY = 120.0, 57.0
+    STARS_NEEDED = 4
+    PARTY_LEN = 2.0
+    POP_TIME = 0.18
+    HINT_DELAY = 2.0
+
+    def setup(self):
+        self.pen1 = ZoomPen(pyxel, 0, 0, 1)
+        self.order = (0, 1, 2, 3)
+        self.round_i = 0
+        self.placed = [False] * 4
+        self.shake = [0.0] * 4
+        self.pop = [0.0] * 4
+        self.pop_t = 0.0
+        self.stars = 0
+        self.note_i = 0
+        self.party_t = 0.0
+        self.question_t = 0.0
+        self.idle_t = 0.0
+        self.wrong_i = 0
+        self._new_round()
+
+    def _new_round(self):
+        kinds = list(range(4))
+        self.rng.shuffle(kinds)
+        self.order = tuple(kinds)
+        self.round_i = 0
+        self.placed = [False] * 4
+        self.shake = [0.0] * 4
+        self.pop = [0.0] * 4
+        self.pop_t = 0.0
+        self.stars = 0
+        self.note_i = 0
+        self.wrong_i = 0
+
+    def enter(self):
+        self.idle_t = 0.0
+
+    def _current(self):
+        if self.round_i < len(self.order):
+            return self.order[self.round_i]
+        return None
+
+    def _place(self, kind):
+        self.placed[kind] = True
+        self.pop[kind] = self.POP_TIME
+        self.pop_t = self.POP_TIME
+        self.stars += 1
+        self.round_i += 1
+        self.question_t = 0.0
+        self.wrong_i = 0
+        x, y = self.SLOT_XS[kind], self.SLOT_Y
+        self._ring(x, y, 6.0, 38.0, WHITE, 0.3)
+        self._burst_all(x, y, n=8, speed=54.0,
+                        colors=(self.FILLS[kind], WHITE, YELLOW, PINK, MINT))
+        self._hearts(x, y - 28.0, n=1)
+        self.play(3, SND_SPARKLE)
+        self.play(2, SND_NOTE_BASE + (self.note_i % 8))
+        self.note_i += 1
+        if self.stars >= self.STARS_NEEDED:
+            self._start_party()
+
+    def _wrong(self, slot_k, px, py):
+        self.shake[slot_k] = 0.28
+        self.wrong_i += 1
+        self._ring(px, py, 5.0, 26.0, LGRAY, 0.25)
+        self.play(3, SND_POP)
+
+    def _start_party(self):
+        self.party_t = self.PARTY_LEN
+        self.pop_t = 0.0
+        self._confetti(36)
+        self._ring(120.0, 138.0, 10.0, 112.0, YELLOW, 0.5)
+        self._ring(120.0, 138.0, 6.0, 94.0, WHITE, 0.45)
+        for k in range(4):
+            self._burst_all(self.SLOT_XS[k], self.SLOT_Y - 8.0, n=6, speed=60.0,
+                            colors=(self.FILLS[k], WHITE, YELLOW, PINK, MINT))
+        self._hearts(120.0, 96.0, n=3)
+        self.queue(0.05, 3, SND_CLEAN)
+        self.queue(0.3, 3, SND_FANFARE)
+
+    def update(self, dt, inp):
+        for k in range(4):
+            if self.shake[k] > 0.0:
+                self.shake[k] = max(0.0, self.shake[k] - dt)
+            if self.pop[k] > 0.0:
+                self.pop[k] = max(0.0, self.pop[k] - dt)
+        if self.question_t > 0.0:
+            self.question_t = max(0.0, self.question_t - dt)
+
+        if self.party_t > 0.0:
+            self.party_t = max(0.0, self.party_t - dt)
+            self.idle_t = 0.0
+            if inp.pressed:
+                self._ring(inp.px, inp.py, 4.0, 22.0, WHITE, 0.28)
+                self._burst_all(inp.px, inp.py, n=6, speed=48.0)
+                self.play(3, SND_POP)
+            elif inp.any_pressed:
+                self._burst_all(120.0 + self.rng.uniform(-50.0, 50.0),
+                                118.0 + self.rng.uniform(-24.0, 22.0), n=6, speed=48.0)
+                self.play(2, SND_NOTE_BASE + (self.note_i % 8))
+                self.note_i += 1
+            if self.party_t == 0.0:
+                self.play(3, SND_POP)
+                self._new_round()
+                self.idle_t = 0.0
+            self._update_particles(dt)
+            return
+
+        if self.pop_t > 0.0:
+            self.pop_t = max(0.0, self.pop_t - dt)
+            self._update_particles(dt)
+            return
+
+        kind = self._current()
+        if inp.pressed:
+            on_board = (self.BOARD_X - 8.0 <= inp.px <= self.BOARD_X + self.BOARD_W + 8.0
+                        and self.BOARD_Y - 8.0 <= inp.py <= self.BOARD_Y + self.BOARD_H + 8.0)
+            slot_k = None
+            best_d = 1e9
+            for k in range(4):
+                d2 = (inp.px - self.SLOT_XS[k]) ** 2 + (inp.py - self.SLOT_Y) ** 2
+                if d2 <= (self.HOLE_R + 3.0) ** 2 and d2 < best_d:
+                    best_d = d2
+                    slot_k = k
+            if on_board:
+                # the big shape giggles when tapped
+                self.question_t = 0.3
+                self.play(3, SND_PEEK)
+                self._burst_stars(self.SHAPE_CX, self.SHAPE_CY, n=4, speed=30.0,
+                                  colors=(YELLOW, WHITE, PINK))
+            elif slot_k is None:
+                self._ring(inp.px, inp.py, 2.0, 12.0, WHITE, 0.25)
+            elif kind is not None and slot_k == kind:
+                self._place(kind)
+            elif not self.placed[slot_k]:
+                self._wrong(slot_k, inp.px, inp.py)
+        elif inp.any_pressed and kind is not None:
+            # any key / pad button finds the right hole
+            self._place(kind)
+
+        if inp.pressed or inp.held or inp.any_pressed:
+            self.idle_t = 0.0
+        else:
+            self.idle_t += dt
+        self._update_particles(dt)
+
+    # ---- drawing ---------------------------------------------------------
+    def _draw_bg(self, t):
+        # playroom wall with tiny dots, wooden floor and a blue rug
+        pyxel.rect(0, 0, WIDTH, 104, LGRAY)
+        for gy in range(10, 100, 18):
+            for gx in range(10 + ((gy // 18) % 2) * 12, WIDTH, 24):
+                pyxel.pset(gx, gy, WHITE)
+        pyxel.rect(0, 100, WIDTH, 4, MAROON)
+        pyxel.rect(0, 104, WIDTH, HEIGHT - 104, CREAM)
+        for py in (122, 146, 168):
+            pyxel.line(0, py, WIDTH, py, BROWN)
+        # rug
+        pyxel.elli(10, 110, 220, 62, NAVY)
+        pyxel.elli(14, 113, 212, 55, SLATE)
+        pyxel.elli(130, 118, 90, 40, LGRAY)
+        # little toy blocks in the bottom corners
+        pyxel.rect(8, 166, 12, 10, NAVY)
+        pyxel.rect(10, 168, 8, 6, CRIMSON)
+        pyxel.rect(220, 164, 12, 12, NAVY)
+        pyxel.rect(222, 166, 8, 8, MINT)
+
+    def _draw_board(self, t):
+        bx, by, bw, bh = self.BOARD_X, self.BOARD_Y, self.BOARD_W, self.BOARD_H
+        # soft shadow + wooden frame + white sheet
+        pyxel.rect(bx + 4, by + 5, bw, bh, GRAY)
+        pyxel.rect(bx, by, bw, bh, MAROON)
+        pyxel.rect(bx, by, bw, 3, BROWN)
+        pyxel.rect(bx + 4, by + 4, bw - 8, bh - 8, WHITE)
+        # tape at the top corners
+        pyxel.rect(bx + 10, by + 1, 14, 6, PINK)
+        pyxel.rect(bx + bw - 24, by + 1, 14, 6, PINK)
+        # easel ledge
+        pyxel.rect(bx - 4, by + bh, bw + 8, 5, MAROON)
+        pyxel.rect(bx - 4, by + bh, bw + 8, 2, BROWN)
+        # the big question shape
+        if self.party_t <= 0.0 and self.pop_t <= 0.0:
+            kind = self._current()
+            if kind is not None:
+                bob = math.sin(t * 3.0) * 1.3
+                scale = 1.0
+                if self.question_t > 0.0:
+                    u = 1.0 - self.question_t / 0.3
+                    scale = 1.0 + 0.10 * math.sin(u * math.pi)
+                draw_shape(self.pen1, kind, self.SHAPE_CX, self.SHAPE_CY + bob,
+                           19.0 * scale, self.FILLS[kind], NAVY, face=True)
+
+    def draw(self):
+        t = self.app.time
+        self._draw_bg(t)
+        # board
+        self._draw_board(t)
+        # the four slots
+        for k in range(4):
+            x = self.SLOT_XS[k]
+            y = self.SLOT_Y
+            if self.shake[k] > 0.0:
+                x += math.sin(t * 46.0) * 3.5 * (self.shake[k] / 0.28)
+            if self.placed[k]:
+                s = 20.0
+                if self.pop[k] > 0.0:
+                    s += 4.0 * math.sin((1.0 - self.pop[k] / self.POP_TIME) * math.pi)
+                draw_shape(self.pen1, k, x, y, s, self.FILLS[k], NAVY, face=True)
+            else:
+                draw_shape(self.pen1, k, x, y, 22.0, BLUE, NAVY)
+                # soft shine inside the empty hole
+                pyxel.pset(int(x) - 8, int(y) - 10, SLATE)
+        # gentle hint: ring + hand over the right-hand slot
+        kind = self._current()
+        # after a quiet pause, or after a couple of misses, quietly show the answer
+        if (self.party_t <= 0.0 and self.pop_t <= 0.0 and kind is not None
+                and (self.idle_t > self.HINT_DELAY or self.wrong_i >= 2)):
+            hx, hy = self.SLOT_XS[kind], self.SLOT_Y
+            rr = 27 + (1 if (self.frame // 7) % 2 == 0 else 0)
+            pyxel.circb(int(hx), int(hy), rr, YELLOW)
+            pyxel.circb(int(hx), int(hy), rr + 2, WHITE)
+            self.draw_hand_hint(hx, hy - 28.0, t)
+        draw_star_row(120.0, 14.0, self.STARS_NEEDED, self.stars, empty_col=NAVY, gap=12)
+        self._draw_particles()
+
+
+# ---------------------------------------------------------------------------
+# Activity 14: GARDEN - water the little sprouts and watch them bloom
+# ---------------------------------------------------------------------------
+
+
+class GardenActivity(Activity):
+    XS = (36.0, 78.0, 120.0, 162.0, 204.0)
+    POT_Y = 134.0
+    COLORS = ((PINK, CRIMSON), (YELLOW, BROWN), (WHITE, LGRAY), (MINT, TEAL), (PURPLE, PINK))
+    STARS_NEEDED = 5
+    PARTY_LEN = 2.3
+    HINT_DELAY = 2.2
+
+    def setup(self):
+        self.clouds = DEFAULT_CLOUDS
+        self.flowers = []
+        for i, x in enumerate(self.XS):
+            fill, edge = self.COLORS[i]
+            self.flowers.append({
+                "i": i, "x": float(x), "stage": 0, "fill": fill, "edge": edge,
+                "phase": self.rng.uniform(0.0, math.tau),
+                "pop": 0.0, "water_t": 0.0,
+            })
+        self.tufts = []
+        for _ in range(16):
+            self.tufts.append((self.rng.uniform(6.0, WIDTH - 6.0),
+                               self.rng.uniform(150.0, 177.0),
+                               self.rng.choice((TEAL, MINT, TEAL))))
+        self.daisies = []
+        for _ in range(8):
+            self.daisies.append((self.rng.uniform(10.0, WIDTH - 10.0),
+                                 self.rng.uniform(146.0, 174.0),
+                                 self.rng.choice((WHITE, YELLOW, PINK))))
+        self.butterflies = (
+            (PINK, YELLOW, 0.0, 58.0, 70.0),
+            (SLATE, WHITE, 2.0, 46.0, 78.0),
+            (YELLOW, CRIMSON, 4.1, 52.0, 64.0),
+        )
+        self.stars = 0
+        self.bloomed = 0
+        self.note_i = 0
+        self.party_t = 0.0
+        self.idle_t = 0.0
+        self.dance_t = 0.0
+
+    def enter(self):
+        self.idle_t = 0.0
+
+    def _head_y(self, f):
+        return (128.0, 116.0, 104.0)[f["stage"]]
+
+    def _water(self, f):
+        x = f["x"]
+        if f["stage"] >= 2:
+            f["pop"] = 0.3
+            self.play(3, SND_SPARKLE)
+            self._burst_all(x, 104.0, n=5, speed=38.0, colors=(f["fill"], WHITE, YELLOW))
+            self._hearts(x, 92.0, n=1)
+            return
+        f["stage"] += 1
+        f["water_t"] = 0.4
+        f["pop"] = 0.35
+        head_y = self._head_y(f)
+        self._ring(x, head_y, 6.0, 30.0, SLATE, 0.3)
+        self._burst_all(x, head_y, n=5, speed=42.0,
+                        colors=(SLATE, WHITE, f["fill"], MINT))
+        for _ in range(4):
+            self._emit("bubble", x + self.rng.uniform(-10.0, 10.0),
+                       head_y - 16.0 - self.rng.uniform(0.0, 8.0),
+                       vy=self.rng.uniform(46.0, 72.0), life=self.rng.uniform(0.25, 0.38),
+                       color=self.rng.choice((SLATE, WHITE, LGRAY)),
+                       size=self.rng.choice((1, 2)),
+                       phase=self.rng.uniform(0.0, math.tau), sway=2.0)
+        self.play(3, SND_WATER)
+        self.play(2, SND_NOTE_BASE + (self.note_i % 8))
+        self.note_i += 1
+        if f["stage"] >= 2:
+            f["pop"] = 0.5
+            self.bloomed += 1
+            self.stars += 1
+            self._ring(x, head_y, 8.0, 44.0, WHITE, 0.35)
+            self._burst_all(x, head_y, n=9, speed=58.0,
+                            colors=(f["fill"], YELLOW, WHITE, PINK, MINT))
+            self._hearts(x, head_y - 14.0, n=2)
+            self.queue(0.09, 3, SND_PEEK)
+            if self.bloomed >= len(self.flowers):
+                self._start_party()
+
+    def _start_party(self):
+        self.party_t = self.PARTY_LEN
+        self.dance_t = 0.0
+        self._confetti(38)
+        self._hearts(120.0, 92.0, n=4)
+        self._ring(120.0, 136.0, 12.0, 116.0, YELLOW, 0.5)
+        self._ring(120.0, 136.0, 8.0, 98.0, WHITE, 0.45)
+        for f in self.flowers:
+            f["pop"] = 0.5
+            self._burst_all(f["x"], 104.0, n=6, speed=58.0,
+                            colors=(f["fill"], WHITE, YELLOW, PINK, MINT))
+        self.queue(0.05, 3, SND_CLEAN)
+        self.queue(0.32, 3, SND_FANFARE)
+
+    def _reset_garden(self):
+        for f in self.flowers:
+            f["stage"] = 0
+            f["pop"] = 0.0
+            f["water_t"] = 0.0
+        self.stars = 0
+        self.bloomed = 0
+        self.note_i = 0
+        self.idle_t = 0.0
+        self.dance_t = 0.0
+        self.play(3, SND_POP)
+        self._ring(120.0, 126.0, 8.0, 76.0, WHITE, 0.32)
+
+    def _pot_at(self, px, py):
+        if not (84.0 <= py <= 170.0):
+            return None
+        for f in self.flowers:
+            if abs(px - f["x"]) <= 21.0:
+                return f
+        return None
+
+    def update(self, dt, inp):
+        for f in self.flowers:
+            if f["pop"] > 0.0:
+                f["pop"] = max(0.0, f["pop"] - dt)
+            if f["water_t"] > 0.0:
+                f["water_t"] = max(0.0, f["water_t"] - dt)
+        if self.party_t > 0.0:
+            self.party_t = max(0.0, self.party_t - dt)
+            self.dance_t += dt
+            self.idle_t = 0.0
+            if inp.pressed:
+                self._ring(inp.px, inp.py, 4.0, 22.0, WHITE, 0.28)
+                self._burst_all(inp.px, inp.py, n=6, speed=48.0)
+                self.play(3, SND_POP)
+            elif inp.any_pressed:
+                self._burst_all(120.0 + self.rng.uniform(-60.0, 60.0),
+                                100.0 + self.rng.uniform(-20.0, 20.0), n=6, speed=48.0)
+                self.play(2, SND_NOTE_BASE + (self.note_i % 8))
+                self.note_i += 1
+            if self.party_t == 0.0:
+                self._reset_garden()
+            self._update_particles(dt)
+            return
+
+        if inp.pressed:
+            f = self._pot_at(inp.px, inp.py)
+            if f is not None:
+                self._water(f)
+            else:
+                self._ring(inp.px, inp.py, 2.0, 12.0, SLATE, 0.25)
+                self._burst_all(inp.px, inp.py, n=3, speed=28.0,
+                                colors=(SLATE, WHITE, MINT, PINK))
+                self.play(3, SND_POP)
+        elif inp.any_pressed:
+            todo = [f for f in self.flowers if f["stage"] < 2]
+            if todo:
+                self._water(self.rng.choice(todo))
+            else:
+                self._burst_all(120.0, 100.0, n=6, speed=44.0)
+                self.play(3, SND_SPARKLE)
+
+        if inp.pressed or inp.held or inp.any_pressed:
+            self.idle_t = 0.0
+        else:
+            self.idle_t += dt
+        self._update_particles(dt)
+
+    # ---- drawing ---------------------------------------------------------
+    def _draw_bg(self, t):
+        pyxel.rect(0, 0, WIDTH, HEIGHT, SLATE)
+        pyxel.circ(210, 30, 14, YELLOW)
+        pyxel.circ(205, 25, 4, CREAM)
+        for cx0, cy0, sc, sp in self.clouds:
+            cx = (cx0 + t * sp * 2.4) % (WIDTH + 70.0) - 35.0
+            _cloud(cx, cy0 * 0.78 + 4.0, sc * 0.8, WHITE)
+        # rolling hills and a bright lawn
+        pyxel.elli(-40, 94, 180, 48, TEAL)
+        pyxel.elli(110, 96, 180, 46, TEAL)
+        pyxel.elli(-20, 102, 150, 34, MINT)
+        pyxel.elli(130, 104, 140, 30, MINT)
+        pyxel.rect(0, 118, WIDTH, 62, MINT)
+        pyxel.rect(0, 118, WIDTH, 2, TEAL)
+        # cream picket fence behind the pots
+        for x in range(-3, WIDTH, 14):
+            pyxel.rect(x, 108, 8, 25, CREAM)
+            pyxel.tri(x, 108, x + 8, 108, x + 4, 103, CREAM)
+        pyxel.rect(0, 114, WIDTH, 2, LGRAY)
+        pyxel.rect(0, 124, WIDTH, 2, LGRAY)
+        # grass tufts and daisies
+        for gx, gy, col in self.tufts:
+            x, y = int(gx), int(gy)
+            pyxel.line(x, y, x - 2, y - 4, col)
+            pyxel.line(x, y, x, y - 5, col)
+            pyxel.line(x, y, x + 2, y - 4, col)
+        for fx, fy, col in self.daisies:
+            x, y = int(fx), int(fy)
+            pyxel.line(x, y, x, y + 3, TEAL)
+            pyxel.circ(x, y, 2, col)
+            pyxel.pset(x, y, YELLOW)
+
+    def _draw_pot(self, x):
+        xi, py = int(round(x)), int(self.POT_Y)
+        pyxel.elli(xi - 14, py + 18, 28, 7, TEAL)        # soft shadow on the lawn
+        pyxel.rect(xi - 12, py + 4, 24, 19, MAROON)      # pot body outline
+        pyxel.rect(xi - 10, py + 5, 20, 16, BROWN)
+        pyxel.rect(xi + 5, py + 5, 5, 16, MAROON)        # shade on the right
+        pyxel.rect(xi - 16, py, 32, 6, MAROON)           # rim
+        pyxel.rect(xi - 14, py + 1, 28, 2, BROWN)
+        pyxel.rect(xi - 14, py + 4, 28, 1, CREAM)        # rim highlight
+
+    def _draw_flower(self, f, t):
+        x = float(f["x"])
+        stage = f["stage"]
+        base_y = float(self.POT_Y)
+        pop = f["pop"]
+        party = self.party_t > 0.0
+        sway = math.sin(t * 2.2 + f["phase"]) * (2.0 if not party else 3.0)
+        if party:
+            sway += math.sin(self.dance_t * 11.0 + f["phase"]) * 2.5
+        ix = int(round(x))
+        by = int(round(base_y))
+        if stage == 0:
+            # tiny two-leaf sprout
+            pyxel.line(ix, by, ix, by - 8, TEAL)
+            pyxel.elli(ix - 8, by - 11, 9, 5, TEAL)
+            pyxel.elli(ix - 7, by - 10, 7, 3, MINT)
+            pyxel.elli(ix, by - 13, 9, 5, TEAL)
+            pyxel.elli(ix + 1, by - 12, 7, 3, MINT)
+        elif stage == 1:
+            # tall stem with leaves and a closed, coloured bud
+            tx = x + sway * 0.5
+            itx = int(round(tx))
+            pyxel.line(ix, by, itx, by - 18, TEAL)
+            pyxel.line(ix + 1, by, itx + 1, by - 18, MINT)
+            pyxel.elli(ix - 10, by - 11, 10, 6, TEAL)
+            pyxel.elli(ix - 9, by - 10, 8, 4, MINT)
+            pyxel.elli(ix + 1, by - 15, 10, 6, TEAL)
+            pyxel.elli(ix + 2, by - 14, 8, 4, MINT)
+            bx, byy = itx, by - 24
+            pyxel.elli(bx - 6, byy - 6, 13, 15, f["edge"])
+            pyxel.elli(bx - 4, byy - 4, 9, 11, f["fill"])
+            pyxel.tri(bx - 5, byy + 5, bx + 5, byy + 5, bx, byy + 10, TEAL)
+            pyxel.pset(bx - 2, byy - 2, WHITE)
+        else:
+            # full bloom
+            tx = x + sway
+            for ox in (-1, 0, 1):
+                col = MINT if ox == 0 else TEAL
+                pyxel.line(ix + ox, by, int(round(tx + ox)), by - 26, col)
+            for sgn, ly in ((-1, 15), (1, 21)):
+                lx = int(round(x + sgn * 8))
+                yy = by - ly
+                pyxel.elli(lx - 6, yy - 4, 12, 8, TEAL)
+                pyxel.elli(lx - 5, yy - 3, 10, 6, MINT)
+                pyxel.line(lx - 3, yy, lx + 3, yy, TEAL)
+            cx, cy = tx, base_y - 30.0
+            flex = math.sin(self.dance_t * 13.0 + f["phase"] * 2.0) * 0.16 if party else 0.0
+            pr = 7 + (1 if pop > 0.0 else 0) + (1 if party else 0)
+            pts = []
+            for k in range(6):
+                ang = k * math.tau / 6.0 + f["phase"] * 0.3 + flex
+                pts.append((cx + math.cos(ang) * 10.0, cy + math.sin(ang) * 10.0))
+            for px_, py_ in pts:
+                pyxel.circ(int(round(px_)), int(round(py_)), pr + 2, f["edge"])
+            for px_, py_ in pts:
+                pyxel.circ(int(round(px_)), int(round(py_)), pr, f["fill"])
+            # shiny petals
+            for k in range(0, 6, 2):
+                px_, py_ = pts[k]
+                pyxel.pset(int(round(px_)) - 3, int(round(py_)) - 4, WHITE)
+            icx, icy = int(round(cx)), int(round(cy))
+            pyxel.circ(icx, icy, 7, f["edge"])
+            pyxel.circ(icx, icy, 6, YELLOW)
+            if party or pop > 0.0:
+                pyxel.line(icx - 3, icy - 2, icx - 1, icy - 4, NAVY)
+                pyxel.line(icx - 1, icy - 4, icx + 1, icy - 2, NAVY)
+                pyxel.line(icx + 1, icy - 2, icx + 3, icy - 4, NAVY)
+                pyxel.elli(icx - 2, icy + 1, 4, 4, NAVY)
+            else:
+                pyxel.circ(icx - 2, icy - 1, 1, NAVY)
+                pyxel.circ(icx + 2, icy - 1, 1, NAVY)
+                pyxel.line(icx - 2, icy + 2, icx, icy + 3, CRIMSON)
+                pyxel.line(icx, icy + 3, icx + 2, icy + 2, CRIMSON)
+            pyxel.circ(icx - 6, icy - 5, 1, WHITE)
+
+    def draw(self):
+        t = self.app.time
+        self._draw_bg(t)
+        # a lazy butterfly always drifts by; friends join during the party
+        for k, (wing, dot, ph, amp, by) in enumerate(self.butterflies):
+            if k > 0 and self.party_t <= 0.0:
+                continue
+            bx = 120.0 + math.sin(t * 0.5 + ph) * amp
+            yy = by + math.sin(t * 1.9 + ph * 1.4) * 9.0
+            draw_butterfly(bx, yy, wing, dot, abs(math.sin(t * 13.0 + ph)))
+        # pots, soil and flowers
+        for f in self.flowers:
+            self._draw_pot(f["x"])
+            xi, py = int(round(f["x"])), int(self.POT_Y)
+            pyxel.elli(xi - 10, py - 4, 20, 6, NAVY)
+            self._draw_flower(f, t)
+            if f["water_t"] > 0.0:
+                pyxel.circ(int(f["x"]) + 12, int(self._head_y(f)) - 8, 1, WHITE)
+        # hint hand over the next flower that still needs water
+        if self.party_t <= 0.0 and self.idle_t > self.HINT_DELAY:
+            todo = [f for f in self.flowers if f["stage"] < 2]
+            if todo:
+                f = todo[0]
+                self.draw_hand_hint(f["x"], 106.0, t)
+        draw_star_row(120.0, 14.0, self.STARS_NEEDED, self.stars, empty_col=NAVY, gap=12)
+        self._draw_particles()
+
+
+# ---------------------------------------------------------------------------
+# Activity 15: ROLL - drop bouncy balls through a peg garden and play the pads
+# ---------------------------------------------------------------------------
+
+
+class RollActivity(Activity):
+    PEG_ROWS = (
+        (70.0, (58.0, 91.0, 124.0, 157.0, 190.0)),
+        (92.0, (42.0, 75.0, 108.0, 141.0, 174.0)),
+        (114.0, (58.0, 91.0, 124.0, 157.0, 190.0)),
+    )
+    PAD_XS = (53.0, 98.0, 143.0, 188.0)
+    PAD_NOTES = (0, 2, 4, 6)
+    PAD_FILLS = (PINK, YELLOW, MINT, SLATE)
+    PAD_HALF = 22.5
+    PAD_TOUCH_Y = 142.0
+    WALL_L, WALL_R = 36.0, 204.0
+    GRAV = 250.0
+    BALL_COLS = (PINK, YELLOW, MINT, SLATE, CRIMSON, PURPLE)
+    MAX_BALLS = 6
+    STARS_NEEDED = 5
+    PARTY_LEN = 2.0
+    HINT_DELAY = 2.2
+
+    def setup(self):
+        self.pegs = []
+        for r, (py, xs) in enumerate(self.PEG_ROWS):
+            for x in xs:
+                self.pegs.append({"x": x, "y": py, "hit": 0.0, "row": r})
+        self.pads = [{"i": i, "x": self.PAD_XS[i], "fill": self.PAD_FILLS[i], "sq": 0.0}
+                     for i in range(len(self.PAD_XS))]
+        self.balls = []
+        self.color_i = 0
+        self.stars = 0
+        self.note_i = 0
+        self.party_t = 0.0
+        self.idle_t = 0.0
+        self.drop_cd = 0.0
+        self.dots = [(self.rng.uniform(6.0, WIDTH - 6.0), self.rng.uniform(172.0, 178.0),
+                      self.rng.choice((YELLOW, PINK, MINT, WHITE))) for _ in range(7)]
+
+    def enter(self):
+        self.drop_cd = 0.0
+        self.idle_t = 0.0
+
+    def _drop(self, px):
+        if len(self.balls) >= self.MAX_BALLS:
+            self.balls.pop(0)
+        x = clamp(float(px), self.WALL_L + 4.0, self.WALL_R - 4.0)
+        ci = self.color_i % len(self.BALL_COLS)
+        self.color_i += 1
+        self.balls.append({
+            "x": x, "y": 52.0, "vx": self.rng.uniform(-20.0, 20.0), "vy": 26.0,
+            "col": self.BALL_COLS[ci], "ci": ci, "life": 4.4, "scored": False,
+            "bell_cd": 0.0,
+        })
+        self.play(3, SND_POP)
+        self._ring(x, 52.0, 3.0, 13.0, WHITE, 0.22)
+
+    def _score_pad(self, pad, idx):
+        if self.party_t > 0.0:
+            return
+        self.stars += 1
+        self.note_i += 1
+        self._hearts(pad["x"], 128.0, n=1)
+        if self.stars >= self.STARS_NEEDED:
+            self._start_party()
+
+    def _start_party(self):
+        self.party_t = self.PARTY_LEN
+        self.stars = self.STARS_NEEDED
+        self._confetti(36)
+        self._ring(120.0, 150.0, 12.0, 104.0, YELLOW, 0.5)
+        self._ring(120.0, 150.0, 8.0, 88.0, WHITE, 0.45)
+        self._burst_all(120.0, 130.0, n=12, speed=66.0,
+                        colors=(PINK, YELLOW, MINT, SLATE, WHITE))
+        for b in self.balls:
+            b["vy"] = min(b["vy"], -140.0)
+        self.queue(0.05, 3, SND_FANFARE)
+
+    def _update_ball(self, b, dt):
+        b["life"] -= dt
+        if b["bell_cd"] > 0.0:
+            b["bell_cd"] = max(0.0, b["bell_cd"] - dt)
+        b["vy"] += self.GRAV * dt
+        b["x"] += b["vx"] * dt
+        b["y"] += b["vy"] * dt
+        # side walls
+        if b["x"] < self.WALL_L:
+            b["x"] = self.WALL_L
+            if b["vx"] < 0.0:
+                b["vx"] = -b["vx"] * 0.72
+        elif b["x"] > self.WALL_R:
+            b["x"] = self.WALL_R
+            if b["vx"] > 0.0:
+                b["vx"] = -b["vx"] * 0.72
+        # pegs
+        rr = 9.8
+        for peg in self.pegs:
+            dx = b["x"] - peg["x"]
+            dy = b["y"] - peg["y"]
+            d2 = dx * dx + dy * dy
+            if d2 < rr * rr and d2 > 0.0001:
+                d = math.sqrt(d2)
+                nx, ny = dx / d, dy / d
+                b["x"] = peg["x"] + nx * rr
+                b["y"] = peg["y"] + ny * rr
+                vn = b["vx"] * nx + b["vy"] * ny
+                if vn < 0.0:
+                    b["vx"] -= 1.72 * vn * nx
+                    b["vy"] -= 1.72 * vn * ny
+                    if abs(nx) < 0.3:
+                        b["vx"] += self.rng.choice((-1.0, 1.0)) * self.rng.uniform(14.0, 24.0)
+                    b["vx"] += self.rng.uniform(-7.0, 7.0)
+                    b["vx"] = clamp(b["vx"], -110.0, 110.0)
+                    b["vy"] = clamp(b["vy"], -150.0, 230.0)
+                    peg["hit"] = 0.22
+                    if b["bell_cd"] <= 0.0:
+                        b["bell_cd"] = 0.09
+                        self.play(2, SND_NOTE_BASE + ((peg["row"] * 2 + b["ci"]) % 8))
+                        self.play(3, SND_BELL)
+                        self._burst_stars(peg["x"], peg["y"] - 3.0, n=2, speed=26.0,
+                                          colors=(YELLOW, WHITE, b["col"]))
+        # pads / bottom
+        if b["y"] + 6.0 >= self.PAD_TOUCH_Y and b["vy"] > 0.0:
+            b["y"] = self.PAD_TOUCH_Y - 6.0
+            idx = None
+            for i, px in enumerate(self.PAD_XS):
+                if abs(b["x"] - px) <= self.PAD_HALF:
+                    idx = i
+                    break
+            if idx is not None:
+                pad = self.pads[idx]
+                pad["sq"] = 0.3
+                b["vy"] = -max(46.0, abs(b["vy"]) * 0.5)
+                b["vx"] = clamp(b["vx"] * 0.85 + (b["x"] - pad["x"]) * 0.7, -90.0, 90.0)
+                self.play(2, SND_NOTE_BASE + self.PAD_NOTES[idx])
+                self._ring(pad["x"], 148.0, 8.0, 34.0, WHITE, 0.28)
+                self._burst_all(pad["x"], 144.0, n=6, speed=48.0,
+                                colors=(pad["fill"], WHITE, YELLOW))
+                if not b["scored"]:
+                    b["scored"] = True
+                    b["life"] = min(b["life"], 0.95)
+                    self.play(3, SND_SPARKLE)
+                    self._score_pad(pad, idx)
+            else:
+                b["vy"] = -abs(b["vy"]) * 0.45
+
+    def update(self, dt, inp):
+        for peg in self.pegs:
+            if peg["hit"] > 0.0:
+                peg["hit"] = max(0.0, peg["hit"] - dt)
+        for pad in self.pads:
+            if pad["sq"] > 0.0:
+                pad["sq"] = max(0.0, pad["sq"] - dt)
+        if self.party_t > 0.0:
+            self.party_t = max(0.0, self.party_t - dt)
+            if self.party_t == 0.0:
+                self.stars = 0
+                self.note_i = 0
+                self.play(3, SND_POP)
+
+        active = bool(inp.pressed or inp.held or inp.any_pressed)
+        if inp.pressed:
+            self._drop(inp.px)
+            self.drop_cd = 0.24
+        elif inp.held:
+            self.drop_cd -= dt
+            if self.drop_cd <= 0.0:
+                self.drop_cd = 0.24
+                self._drop(inp.px)
+        else:
+            self.drop_cd = 0.0
+        if inp.any_pressed:
+            self._drop(self.rng.uniform(self.WALL_L + 10.0, self.WALL_R - 10.0))
+
+        alive = []
+        for b in self.balls:
+            self._update_ball(b, dt)
+            if b["life"] > 0.0:
+                alive.append(b)
+                if b["y"] > 44.0 and self.frame % 3 == 0:
+                    self._emit("star", b["x"], b["y"] - 5.0,
+                               vx=self.rng.uniform(-4.0, 4.0), vy=self.rng.uniform(-8.0, 0.0),
+                               life=0.28, color=b["col"], size=1)
+            else:
+                self._burst_all(b["x"], clamp(b["y"], 60.0, 148.0), n=5, speed=38.0,
+                                colors=(b["col"], WHITE, YELLOW))
+                self._ring(b["x"], clamp(b["y"], 60.0, 148.0), 4.0, 22.0, b["col"], 0.25)
+        self.balls = alive
+
+        if active:
+            self.idle_t = 0.0
+        else:
+            self.idle_t += dt
+        self._update_particles(dt)
+
+    # ---- drawing ---------------------------------------------------------
+    def draw(self):
+        t = self.app.time
+        # soft polka-dot wall and a wooden desk
+        pyxel.rect(0, 0, WIDTH, 168, LGRAY)
+        for gy in range(10, 162, 18):
+            for gx in range(10 + ((gy // 18) % 2) * 12, WIDTH, 24):
+                pyxel.pset(gx, gy, WHITE)
+        pyxel.rect(0, 168, WIDTH, 12, CREAM)
+        pyxel.rect(0, 168, WIDTH, 2, MAROON)
+        for dx, dy, col in self.dots:
+            pyxel.circ(int(dx), int(dy), 1, col)
+
+        # pegboard frame and white board
+        pyxel.rect(29, 41, 192, 128, GRAY)
+        pyxel.rect(24, 38, 192, 128, MAROON)
+        pyxel.rect(24, 38, 192, 3, BROWN)
+        pyxel.rect(24, 38, 3, 128, BROWN)
+        pyxel.rect(30, 44, 180, 116, WHITE)
+        pyxel.rect(30, 44, 180, 3, LGRAY)
+        pyxel.pset(35, 49, YELLOW)
+        pyxel.pset(205, 49, YELLOW)
+        pyxel.pset(35, 155, YELLOW)
+        pyxel.pset(205, 155, YELLOW)
+
+        # pads (little xylophone keys along the bottom)
+        for pad in self.pads:
+            cx = int(round(pad["x"]))
+            dy = 1 if pad["sq"] > 0.0 else 0
+            pyxel.elli(cx - 22, 146 + dy, 44, 14, NAVY)
+            pyxel.elli(cx - 20, 147 + dy, 40, 11, pad["fill"])
+            pyxel.elli(cx - 14, 148 + dy, 16, 3, WHITE)
+            if pad["sq"] > 0.0:
+                pyxel.elli(cx - 16, 150 + dy, 32, 5, YELLOW)
+
+        # pegs
+        for peg in self.pegs:
+            x, y = int(peg["x"]), int(peg["y"])
+            hit = peg["hit"] > 0.0
+            pyxel.circ(x, y + 1, 4, BLUE)
+            pyxel.circ(x, y, 4, NAVY)
+            pyxel.circ(x, y, 3, WHITE if hit else BROWN)
+            pyxel.pset(x - 1, y - 1, WHITE)
+
+        # balls
+        for b in self.balls:
+            x, y = int(round(b["x"])), int(round(b["y"]))
+            pyxel.circ(x, y, 6, NAVY)
+            pyxel.circ(x, y, 5, b["col"])
+            pyxel.circ(x - 2, y - 2, 2, WHITE)
+        self._draw_particles()
+
+        # gentle hint when the board has been still for a while
+        if self.idle_t > self.HINT_DELAY and self.party_t <= 0.0 and not self.balls:
+            self.draw_hand_hint(120.0, 92.0, t)
+        draw_star_row(120.0, 14.0, self.STARS_NEEDED, self.stars, empty_col=NAVY, gap=12)
+
+
+# ---------------------------------------------------------------------------
+# Activity 16: PUCHI - pop a big sheet of bubble wrap
+# ---------------------------------------------------------------------------
+
+
+class PuchiActivity(Activity):
+    SHEET = (14, 28, 212, 136)
+    COLS, ROWS = 5, 5
+    STARS_NEEDED = 5
+    PARTY_LEN = 2.1
+    HINT_DELAY = 2.2
+    DRAG_REACH = 15.0
+
+    def setup(self):
+        sx, sy, sw, sh = self.SHEET
+        self.bubbles = []
+        for j in range(self.ROWS):
+            for i in range(self.COLS):
+                self.bubbles.append({
+                    "x": sx + (i + 0.5) * sw / self.COLS,
+                    "y": sy + (j + 0.5) * sh / self.ROWS,
+                    "popped": False, "pop": 0.0,
+                    "ph": self.rng.uniform(0.0, math.tau),
+                })
+        self.pop_count = 0
+        self.stars = 0
+        self.party_t = 0.0
+        self.idle_t = 0.0
+        self.deco = []
+        for _ in range(12):
+            side = self.rng.random()
+            if side < 0.4:
+                x = self.rng.choice((self.rng.uniform(4.0, 11.0), self.rng.uniform(229.0, 236.0)))
+                y = self.rng.uniform(38.0, 158.0)
+            elif side < 0.7:
+                x = self.rng.uniform(10.0, 228.0)
+                y = self.rng.uniform(7.0, 22.0)
+            else:
+                x = self.rng.uniform(10.0, 228.0)
+                y = self.rng.uniform(169.0, 176.0)
+            if y < 26.0 and 84.0 <= x <= 156.0:
+                x = self.rng.choice((self.rng.uniform(6.0, 70.0), self.rng.uniform(170.0, 234.0)))
+            self.deco.append((x, y, self.rng.choice((WHITE, LGRAY, YELLOW, PINK, MINT)),
+                              self.rng.choice((2, 2, 3))))
+
+    def enter(self):
+        self.idle_t = 0.0
+
+    def _nearest(self, px, py, limit):
+        best = None
+        bd = limit * limit
+        for b in self.bubbles:
+            if b["popped"]:
+                continue
+            dx = (px - b["x"]) / 1.45
+            dy = py - b["y"]
+            d = dx * dx + dy * dy
+            if d < bd:
+                bd = d
+                best = b
+        return best
+
+    def _inside(self, px, py):
+        x0, y0, w, h = self.SHEET
+        return x0 - 4 <= px <= x0 + w + 4 and y0 - 4 <= py <= y0 + h + 4
+
+    def _pop(self, b):
+        if b is None or b["popped"]:
+            return
+        b["popped"] = True
+        b["pop"] = 0.28
+        self.pop_count += 1
+        x, y = b["x"], b["y"]
+        self._ring(x, y, 4.0, 24.0, WHITE, 0.26)
+        self._burst_all(x, y, n=5, speed=40.0,
+                        colors=(WHITE, LGRAY, SLATE, PINK, YELLOW))
+        self.play(3, SND_POP)
+        self.play(2, SND_NOTE_BASE + ((self.pop_count - 1) % 8))
+        if self.pop_count % 5 == 0:
+            self.stars = self.pop_count // 5
+            self._hearts(x, y - 14.0, n=1)
+            self._ring(x, y, 10.0, 48.0, YELLOW, 0.3)
+        if self.pop_count >= len(self.bubbles) and self.party_t <= 0.0:
+            self._start_party()
+
+    def _start_party(self):
+        self.party_t = self.PARTY_LEN
+        self.stars = self.STARS_NEEDED
+        self._confetti(40)
+        self._hearts(120.0, 92.0, n=4)
+        self._ring(120.0, 96.0, 12.0, 114.0, YELLOW, 0.5)
+        self._ring(120.0, 96.0, 8.0, 96.0, WHITE, 0.45)
+        self.queue(0.05, 3, SND_CLEAN)
+        self.queue(0.32, 3, SND_FANFARE)
+
+    def _reset(self):
+        for b in self.bubbles:
+            b["popped"] = False
+            b["pop"] = 0.0
+        self.pop_count = 0
+        self.stars = 0
+        self.idle_t = 0.0
+        self.play(3, SND_POP)
+        self._ring(120.0, 96.0, 8.0, 92.0, WHITE, 0.32)
+
+    def update(self, dt, inp):
+        for b in self.bubbles:
+            if b["pop"] > 0.0:
+                b["pop"] = max(0.0, b["pop"] - dt)
+        if self.party_t > 0.0:
+            self.party_t = max(0.0, self.party_t - dt)
+            self.idle_t = 0.0
+            if inp.pressed:
+                self._ring(inp.px, inp.py, 4.0, 24.0, WHITE, 0.28)
+                self._burst_all(inp.px, inp.py, n=6, speed=48.0)
+                self.play(3, SND_POP)
+            elif inp.any_pressed:
+                self._burst_all(120.0 + self.rng.uniform(-60.0, 60.0),
+                                96.0 + self.rng.uniform(-40.0, 30.0), n=6, speed=48.0)
+                self.play(2, SND_NOTE_BASE + (self.pop_count % 8))
+            if self.party_t == 0.0:
+                self._reset()
+            self._update_particles(dt)
+            return
+
+        active = bool(inp.pressed or inp.held or inp.any_pressed)
+        if inp.pressed:
+            if self._inside(inp.px, inp.py):
+                b = self._nearest(inp.px, inp.py, 1000.0)   # any tap pops the nearest one
+                self._pop(b)
+            else:
+                self._ring(inp.px, inp.py, 2.0, 12.0, WHITE, 0.25)
+                self._burst_stars(inp.px, inp.py, n=3, speed=28.0,
+                                  colors=(WHITE, YELLOW, PINK, MINT))
+                self.play(3, SND_POP)
+        elif inp.held and self._inside(inp.px, inp.py):
+            b = self._nearest(inp.px, inp.py, self.DRAG_REACH)
+            self._pop(b)
+        if inp.any_pressed:
+            todo = [b for b in self.bubbles if not b["popped"]]
+            if todo:
+                self._pop(self.rng.choice(todo))
+            else:
+                self._burst_all(120.0, 96.0, n=6, speed=44.0)
+                self.play(3, SND_SPARKLE)
+
+        if active:
+            self.idle_t = 0.0
+        else:
+            self.idle_t += dt
+        self._update_particles(dt)
+
+    # ---- drawing ---------------------------------------------------------
+    def draw(self):
+        t = self.app.time
+        # sky-blue table with a few tiny bubbles around the sheet
+        pyxel.rect(0, 0, WIDTH, HEIGHT, SLATE)
+        for dx, dy, col, r in self.deco:
+            draw_bubble(dx, dy, r, col, WHITE)
+        sx, sy, sw, sh = self.SHEET
+        # sheet shadow, dark rim and pale bubble-wrap
+        pyxel.rect(sx + 4, sy + 5, sw, sh, NAVY)
+        pyxel.rect(sx, sy, sw, sh, NAVY)
+        pyxel.rect(sx + 3, sy + 3, sw - 6, sh - 6, LGRAY)
+        # sticky tape at the top corners
+        pyxel.rect(28, sy - 4, 26, 8, PINK)
+        pyxel.rect(28, sy - 4, 26, 2, CREAM)
+        pyxel.rect(186, sy - 4, 26, 8, PINK)
+        pyxel.rect(186, sy - 4, 26, 2, CREAM)
+
+        for b in self.bubbles:
+            cx, cy = int(round(b["x"])), int(round(b["y"]))
+            if b["popped"]:
+                # flat, popped dimple
+                pyxel.elli(cx - 13, cy - 8, 26, 16, SLATE)
+                pyxel.elli(cx - 11, cy - 6, 22, 12, GRAY)
+                pyxel.line(cx - 5, cy + 2, cx + 4, cy + 3, SLATE)
+                pyxel.line(cx - 2, cy - 2, cx + 5, cy - 1, LGRAY)
+            else:
+                # glossy dome with a soft lower shade and a bright glint
+                pyxel.elli(cx - 16, cy - 11, 32, 22, SLATE)
+                pyxel.elli(cx - 14, cy - 9, 28, 18, WHITE)
+                pyxel.elli(cx - 11, cy + 2, 22, 7, LGRAY)
+                pyxel.line(cx - 11, cy - 7, cx - 6, cy - 9, WHITE)
+                pyxel.line(cx - 9, cy - 9, cx - 5, cy - 10, WHITE)
+
+        if self.party_t <= 0.0 and self.idle_t > self.HINT_DELAY:
+            for b in self.bubbles:
+                if not b["popped"]:
+                    self.draw_hand_hint(b["x"], b["y"], t)
+                    break
+        draw_star_row(120.0, 14.0, self.STARS_NEEDED, self.stars, empty_col=NAVY, gap=12)
+        self._draw_particles()
+
+
+# ---------------------------------------------------------------------------
+# Activity 17: DANCE - tap and the four friends dance on the starry stage
+# ---------------------------------------------------------------------------
+
+
+class DanceActivity(Activity):
+    XS = (46.0, 95.0, 144.0, 193.0)
+    BASE_Y = 128.0
+    KINDS = ("puni", "kero", "piyo", "usa")
+    STARS_NEEDED = 5
+    PARTY_LEN = 2.3
+    MOVE_TIME = 0.55
+    HINT_DELAY = 2.0
+
+    def setup(self):
+        self.dancers = []
+        for i, kind in enumerate(self.KINDS):
+            c = Creature(self, kind, self.XS[i], self.BASE_Y, 15, i * 1.5 + 0.4)
+            c.move_t = 1e9
+            c.note_t = 1e9
+            c.blink_t = self.rng.uniform(1.2, 3.5)
+            self.dancers.append(c)
+        self.creatures = self.dancers
+        self.move_i = 0
+        self.move_t = 0.0
+        self.move_kind = 0
+        self.stars = 0
+        self.note_i = 0
+        self.party_t = 0.0
+        self.idle_t = 0.0
+        self.sparkles = [
+            (self.rng.uniform(6.0, WIDTH - 6.0), self.rng.uniform(8.0, 96.0),
+             self.rng.choice((WHITE, YELLOW, SLATE, PINK, LGRAY)),
+             self.rng.uniform(0.0, math.tau))
+            for _ in range(20)
+        ]
+
+    def enter(self):
+        self.idle_t = 0.0
+
+    def _dance(self):
+        if self.party_t > 0.0:
+            self._burst_all(120.0 + self.rng.uniform(-40.0, 40.0),
+                            96.0 + self.rng.uniform(-22.0, 10.0), n=6, speed=50.0)
+            self.play(2, SND_NOTE_BASE + (self.note_i % 8))
+            self.note_i += 1
+            self.play(3, SND_DRUM_BASE + self.rng.randrange(5))
+            return
+        kind = self.move_i % 4
+        self.move_i += 1
+        self.move_kind = kind
+        self.move_t = self.MOVE_TIME
+        for i, c in enumerate(self.dancers):
+            c.happy = max(c.happy, 0.8)
+            c.sq = min(1.25, c.sq + 0.35)
+            c.sq_v = 0.0
+            if kind == 0:                       # big jump
+                c.vz = 92.0 + i * 9.0
+            elif kind == 1:                     # wiggle
+                if c.z <= 0.3:
+                    c.vz = 44.0
+            elif kind == 2:                     # side-to-side clap
+                if c.z <= 0.3:
+                    c.vz = 62.0
+            else:                               # super cheer
+                c.vz = 124.0 - i * 8.0
+        self.play(3, SND_DRUM_BASE + kind)
+        self.play(2, SND_NOTE_BASE + (self.note_i % 8))
+        self.note_i += 1
+        if kind in (0, 3):
+            self.queue(0.06, 3, VOICE[self.KINDS[kind]])
+        self._ring(120.0, 110.0, 8.0, 54.0, YELLOW if kind == 3 else WHITE, 0.3)
+        self._burst_all(120.0, 104.0, n=6 if kind < 3 else 10, speed=48.0,
+                        colors=(PINK, YELLOW, MINT, SLATE, WHITE))
+        if kind == 3:
+            for i in range(len(self.dancers)):
+                self._hearts(self.XS[i], 98.0, n=1)
+        self.stars += 1
+        if self.stars >= self.STARS_NEEDED:
+            self._start_party()
+
+    def _start_party(self):
+        self.party_t = self.PARTY_LEN
+        self.stars = self.STARS_NEEDED
+        self.move_kind = 3
+        self.move_t = 0.7
+        self._confetti(38)
+        self._hearts(120.0, 92.0, n=4)
+        self._ring(120.0, 104.0, 12.0, 100.0, YELLOW, 0.5)
+        self._ring(120.0, 104.0, 8.0, 84.0, WHITE, 0.45)
+        self.queue(0.05, 3, SND_FANFARE)
+        for i, c in enumerate(self.dancers):
+            c.happy = 2.2
+            c.vz = 118.0 - i * 6.0
+
+    def update(self, dt, inp):
+        if self.move_t > 0.0:
+            self.move_t = max(0.0, self.move_t - dt)
+        if self.party_t > 0.0:
+            self.party_t = max(0.0, self.party_t - dt)
+            if self.party_t == 0.0:
+                self.stars = 0
+                self.note_i = 0
+                self.idle_t = 0.0
+                self.play(3, SND_POP)
+        if inp.pressed or inp.any_pressed:
+            self._dance()
+            self.idle_t = 0.0
+        elif inp.held:
+            self.idle_t = 0.0
+        else:
+            self.idle_t += dt
+
+        t = self.app.time
+        party = self.party_t > 0.0
+        for i, c in enumerate(self.dancers):
+            c.update(dt)
+            ofs = 0.0
+            if self.move_t > 0.0:
+                u = 1.0 - self.move_t / (0.7 if party else self.MOVE_TIME)
+                u = clamp(u, 0.0, 1.0)
+                if self.move_kind == 1:
+                    ofs = math.sin(u * math.pi * 4.0 + i * 0.5) * 8.0
+                elif self.move_kind == 2:
+                    sign = 1.0 if i % 2 == 0 else -1.0
+                    ofs = sign * math.sin(u * math.pi) * 7.0
+            beat = abs(math.sin(t * (6.8 if party else 5.2) + i * 0.55))
+            c.x = self.XS[i] + ofs
+            c.y = self.BASE_Y - beat * (4.0 if party else 3.0)
+            c.tx, c.ty = c.x, c.y
+        self._update_particles(dt)
+
+    # ---- drawing ---------------------------------------------------------
+    def draw(self):
+        t = self.app.time
+        party = self.party_t > 0.0
+        # starry night sky
+        pyxel.rect(0, 0, WIDTH, HEIGHT, NAVY)
+        for sx, sy, col, ph in self.sparkles:
+            if math.sin(t * 2.2 + ph) > -0.3:
+                sparkle(sx, sy, col, 1)
+            else:
+                pyxel.pset(int(sx), int(sy), col)
+        # crescent moon in the top-right corner
+        pyxel.circ(214, 30, 12, YELLOW)
+        pyxel.circ(208, 26, 10, NAVY)
+        # disco ball hanging from the top edge
+        pyxel.line(120, 0, 120, 26, SLATE)
+        pyxel.circ(120, 34, 10, GRAY)
+        pyxel.circ(120, 34, 8, LGRAY)
+        for ox, oy, col in ((-4, -4, WHITE), (0, -4, SLATE), (4, -4, WHITE),
+                            (-5, 0, SLATE), (-1, 0, WHITE), (3, 0, SLATE),
+                            (-4, 4, WHITE), (0, 4, SLATE), (4, 4, WHITE)):
+            pyxel.rect(120 + ox - 1, 34 + oy - 1, 3, 3, col)
+        gx = 120 + int(round(math.cos(t * 2.4) * 15.0))
+        gy = 34 + int(round(math.sin(t * 2.4) * 10.0))
+        sparkle(gx, gy, WHITE, 2)
+        # floating notes behind the dancers
+        for k in range(5):
+            nx = 14 + k * 53 + math.sin(t * 1.1 + k * 1.7) * 9.0
+            ny = 104.0 - ((t * 15.0 + k * 29.0) % 56.0)
+            if 30.0 <= ny <= 104.0 and not (88.0 <= nx <= 152.0 and ny < 78.0):
+                draw_note(nx, ny, (PINK, YELLOW, SLATE, MINT, CREAM)[k])
+        # stage floor with coloured light pools
+        pyxel.rect(0, 142, WIDTH, 38, MAROON)
+        pyxel.rect(0, 142, WIDTH, 3, PURPLE)
+        pyxel.rect(0, 145, WIDTH, 2, BROWN)
+        for x in range(14, WIDTH, 24):
+            pyxel.line(x, 147, x, 180, PURPLE)
+        pool_out = (CRIMSON, TEAL, BROWN, PURPLE)
+        pool_in = (PINK, MINT, YELLOW, SLATE)
+        for i, px in enumerate(self.XS):
+            pyxel.elli(int(px) - 25, 148, 50, 12, pool_out[i])
+            pyxel.elli(int(px) - 21, 149, 42, 8, pool_in[i])
+        # footlights along the front of the stage
+        for i, x in enumerate(range(10, WIDTH, 22)):
+            on = (i + self.frame // 6) % 2 == 0
+            pyxel.circ(x, 143, 2, YELLOW if on else CREAM)
+            pyxel.pset(x - 1, 142, WHITE)
+        # the four dancers
+        for c in self.dancers:
+            c.draw(NAVY)
+        self._draw_particles()
+        # gentle hint while standing still
+        if self.idle_t > self.HINT_DELAY and not party:
+            self.draw_hand_hint(120.0, 90.0, t)
+        draw_star_row(120.0, 14.0, self.STARS_NEEDED, self.stars, empty_col=PURPLE, gap=12)
+
+
+# ---------------------------------------------------------------------------
+# Activity 18: SLIDE - Puni slides down into the ball pit again and again
+# ---------------------------------------------------------------------------
+
+
+class SlideActivity(Activity):
+    READY = (84.0, 50.0)
+    CURVE = ((84.0, 62.0), (164.0, 70.0), (194.0, 132.0))
+    PIT_C = (198.0, 143.0)
+    SLIDE_TIME = 0.80
+    SPLASH_TIME = 0.55
+    RETURN_TIME = 0.55
+    STARS_NEEDED = 5
+    PARTY_LEN = 2.0
+    HINT_DELAY = 2.2
+
+    def setup(self):
+        self.clouds = DEFAULT_CLOUDS
+        self.puni = Creature(self, "puni", self.READY[0], self.READY[1], 13, 0.3)
+        self.kero = Creature(self, "kero", 36.0, 152.0, 12, 1.1)
+        self.piyo = Creature(self, "piyo", 152.0, 152.0, 11, 2.2)
+        self.creatures = [self.puni, self.kero, self.piyo]
+        for c in self.creatures:
+            c.move_t = 1e9
+            c.note_t = 1e9
+        self.state = "ready"
+        self.state_t = 0.0
+        self.queued = False
+        self.slide_n2 = False
+        self.slide_n3 = False
+        self.slides = 0
+        self.stars = 0
+        self.note_i = 0
+        self.party_t = 0.0
+        self.idle_t = 0.0
+        self.splash_t = 0.0
+        cols = (PINK, YELLOW, MINT, SLATE, WHITE, PURPLE, CRIMSON)
+        self.pit_balls = []
+        for _ in range(20):
+            front = self.rng.random() < 0.5
+            self.pit_balls.append({
+                "x": self.rng.uniform(172.0, 230.0),
+                "y": self.rng.uniform(143.0, 158.0) if front else self.rng.uniform(137.0, 146.0),
+                "col": self.rng.choice(cols), "ph": self.rng.uniform(0.0, math.tau),
+                "r": self.rng.uniform(4.0, 6.0), "front": front,
+            })
+        self.tufts = []
+        for _ in range(16):
+            self.tufts.append((self.rng.uniform(6.0, WIDTH - 6.0),
+                               self.rng.uniform(140.0, 176.0),
+                               self.rng.choice((TEAL, MINT, TEAL))))
+        self.daisies = []
+        for _ in range(9):
+            self.daisies.append((self.rng.uniform(8.0, WIDTH - 8.0),
+                                 self.rng.uniform(138.0, 174.0),
+                                 self.rng.choice((WHITE, YELLOW, PINK))))
+
+    def enter(self):
+        self.idle_t = 0.0
+
+    def _bez(self, u):
+        (x0, y0), (x1, y1), (x2, y2) = self.CURVE
+        a = (1.0 - u) * (1.0 - u)
+        b = 2.0 * (1.0 - u) * u
+        c = u * u
+        return a * x0 + b * x1 + c * x2, a * y0 + b * y1 + c * y2
+
+    def _start_slide(self):
+        self.state = "slide"
+        self.state_t = 0.0
+        self.slide_n2 = False
+        self.slide_n3 = False
+        self.puni.happy = 1.0
+        self.puni.sq = min(1.2, self.puni.sq + 0.45)
+        self.puni.sq_v = 0.0
+        self.play(3, SND_WHEE)
+        self.play(2, SND_NOTE_BASE + 0)
+        self.emit_note(self.READY[0] + 10.0, self.READY[1] - 18.0, PINK)
+
+    def _splash(self):
+        self.state = "splash"
+        self.state_t = 0.0
+        self.splash_t = 0.6
+        x, y = self.PIT_C
+        self._ring(x, 144.0, 8.0, 48.0, WHITE, 0.32)
+        self._burst_all(x, 138.0, n=10, speed=62.0,
+                        colors=(PINK, YELLOW, MINT, SLATE, WHITE))
+        self._bubbles(x, 140.0, n=5, colors=(WHITE, LGRAY, SLATE, PINK))
+        self._hearts(x - 6.0, 124.0, n=2)
+        self.play(2, SND_NOTE_BASE + 4)
+        self.play(3, SND_POP)
+        self.queue(0.14, 3, VOICE["puni"])
+        self.puni.happy = 1.2
+        self.puni.sq = 1.1
+        self.puni.sq_v = 0.0
+        for c in (self.kero, self.piyo):
+            c.happy = max(c.happy, 1.0)
+            c.sq = min(1.2, c.sq + 0.45)
+            c.sq_v = 0.0
+            if c.z <= 0.3:
+                c.vz = 78.0
+        if self.party_t <= 0.0:
+            self.slides += 1
+            self.stars = min(self.STARS_NEEDED, self.slides)
+            self.note_i += 1
+            if self.slides >= self.STARS_NEEDED:
+                self._start_party()
+
+    def _start_party(self):
+        self.party_t = self.PARTY_LEN
+        self.stars = self.STARS_NEEDED
+        self._confetti(38)
+        self._hearts(120.0, 86.0, n=4)
+        self._ring(198.0, 140.0, 10.0, 92.0, YELLOW, 0.5)
+        self._ring(120.0, 70.0, 12.0, 110.0, WHITE, 0.45)
+        self.queue(0.05, 3, SND_CLEAN)
+        self.queue(0.32, 3, SND_FANFARE)
+        for c in self.creatures:
+            c.happy = 2.2
+            if c.z <= 0.3:
+                c.vz = 108.0
+
+    def update(self, dt, inp):
+        active = bool(inp.pressed or inp.any_pressed)
+        if active:
+            self.idle_t = 0.0
+            if self.state == "ready" and self.party_t <= 0.0:
+                self._start_slide()
+            else:
+                self.queued = True
+                if inp.pressed:
+                    self._burst_stars(clamp(inp.px, 10.0, WIDTH - 10.0),
+                                      clamp(inp.py, 30.0, HEIGHT - 10.0),
+                                      n=3, speed=30.0, colors=(YELLOW, WHITE, PINK, MINT))
+        elif inp.held:
+            self.idle_t = 0.0
+        else:
+            self.idle_t += dt
+        if self.splash_t > 0.0:
+            self.splash_t = max(0.0, self.splash_t - dt)
+
+        if self.state == "slide":
+            self.state_t += dt
+            u = min(1.0, self.state_t / self.SLIDE_TIME)
+            if u >= 0.36 and not self.slide_n2:
+                self.slide_n2 = True
+                self.play(2, SND_NOTE_BASE + 1)
+            if u >= 0.68 and not self.slide_n3:
+                self.slide_n3 = True
+                self.play(2, SND_NOTE_BASE + 2)
+            if u >= 1.0:
+                self._splash()
+        elif self.state == "splash":
+            self.state_t += dt
+            if self.state_t >= self.SPLASH_TIME:
+                self.state = "return"
+                self.state_t = 0.0
+        elif self.state == "return":
+            self.state_t += dt
+            if self.frame % 2 == 0:
+                self._emit("star", self.puni.x + self.rng.uniform(-5.0, 5.0),
+                           self.puni.y - 8.0 + self.rng.uniform(-4.0, 4.0),
+                           vx=self.rng.uniform(-8.0, 8.0), vy=self.rng.uniform(-8.0, 4.0),
+                           life=0.3, color=self.rng.choice((YELLOW, WHITE, PINK, MINT)), size=1)
+            if self.state_t >= self.RETURN_TIME:
+                self.state = "ready"
+                self.state_t = 0.0
+
+        if self.party_t > 0.0:
+            self.party_t = max(0.0, self.party_t - dt)
+            if self.party_t == 0.0:
+                self.slides = 0
+                self.stars = 0
+                self.note_i = 0
+                self.idle_t = 0.0
+                self.play(3, SND_POP)
+        if self.state == "ready" and self.queued and self.party_t <= 0.0:
+            self.queued = False
+            self._start_slide()
+
+        for c in (self.kero, self.piyo):
+            c.update(dt)
+            c.x = c.ax
+            c.y = c.ay
+            c.tx, c.ty = c.ax, c.ay
+        self.puni.update(dt)
+        self.puni.z = 0.0
+        self.puni.vz = 0.0
+        self._place_puni()
+        self._update_particles(dt)
+
+    def _place_puni(self):
+        p = self.puni
+        if self.state == "ready":
+            p.x = self.READY[0]
+            p.y = self.READY[1] + math.sin(self.app.time * 3.0) * 1.2
+        elif self.state == "slide":
+            u = clamp(self.state_t / self.SLIDE_TIME, 0.0, 1.0)
+            bx, by = self._bez(u ** 1.55)
+            p.x, p.y = bx, by - 8.0
+        elif self.state == "splash":
+            prog = clamp(self.state_t / self.SPLASH_TIME, 0.0, 1.0)
+            p.x = self.PIT_C[0] + math.sin(prog * 17.0) * 2.0
+            p.y = self.PIT_C[1] + math.sin(prog * 13.0) * 1.5
+        else:  # return arc
+            u = clamp(self.state_t / self.RETURN_TIME, 0.0, 1.0)
+            e = u * u * (3.0 - 2.0 * u)
+            x0, y0 = self.PIT_C[0], self.PIT_C[1] - 6.0
+            x1, y1 = 138.0, 18.0
+            x2, y2 = self.READY[0], self.READY[1]
+            p.x = (1 - e) ** 2 * x0 + 2 * (1 - e) * e * x1 + e * e * x2
+            p.y = (1 - e) ** 2 * y0 + 2 * (1 - e) * e * y1 + e * e * y2
+        p.tx, p.ty = p.x, p.y
+
+    # ---- drawing ---------------------------------------------------------
+    def _draw_bg(self, t):
+        pyxel.rect(0, 0, WIDTH, 124, SLATE)
+        pyxel.circ(210, 28, 14, YELLOW)
+        pyxel.circ(205, 23, 4, CREAM)
+        for cx0, cy0, sc, sp in self.clouds:
+            cx = (cx0 + t * sp * 2.2) % (WIDTH + 70.0) - 35.0
+            _cloud(cx, cy0 * 0.75 + 6.0, sc * 0.8, WHITE)
+        pyxel.elli(-40, 96, 180, 46, TEAL)
+        pyxel.elli(110, 98, 180, 44, TEAL)
+        pyxel.elli(-20, 104, 150, 32, MINT)
+        pyxel.elli(130, 106, 140, 28, MINT)
+        pyxel.rect(0, 122, WIDTH, 58, MINT)
+        pyxel.rect(0, 122, WIDTH, 2, TEAL)
+        for gx, gy, col in self.tufts:
+            x, y = int(gx), int(gy)
+            pyxel.line(x, y, x - 2, y - 4, col)
+            pyxel.line(x, y, x, y - 5, col)
+            pyxel.line(x, y, x + 2, y - 4, col)
+        for fx, fy, col in self.daisies:
+            x, y = int(fx), int(fy)
+            pyxel.line(x, y, x, y + 3, TEAL)
+            pyxel.circ(x, y, 2, col)
+            pyxel.pset(x, y, YELLOW)
+
+    def _draw_playground(self):
+        # soft shadows on the lawn
+        pyxel.elli(44, 152, 76, 9, TEAL)
+        # ladder
+        for rx_ in (58, 72):
+            pyxel.rect(rx_, 62, 5, 96, MAROON)
+            pyxel.rect(rx_, 62, 2, 96, BROWN)
+        for ry in range(75, 154, 11):
+            pyxel.rect(63, ry, 9, 4, BROWN)
+            pyxel.pset(64, ry, CREAM)
+        # platform, support posts
+        pyxel.rect(52, 60, 48, 7, MAROON)
+        pyxel.rect(52, 60, 48, 2, BROWN)
+        pyxel.rect(92, 67, 5, 92, MAROON)
+        pyxel.rect(92, 67, 2, 92, BROWN)
+        pyxel.rect(166, 104, 5, 52, MAROON)
+        pyxel.rect(166, 104, 2, 52, BROWN)
+        pyxel.rect(161, 156, 15, 4, BROWN)
+        # chute (a curving tube)
+        pts = [self._bez(i / 18.0) for i in range(19)]
+        for px_, py_ in pts:
+            pyxel.circ(int(round(px_)), int(round(py_)) + 1, 8, MAROON)
+        for px_, py_ in pts:
+            pyxel.circ(int(round(px_)), int(round(py_)), 7, BROWN)
+        for px_, py_ in pts:
+            pyxel.circ(int(round(px_)), int(round(py_)) - 1, 5, YELLOW)
+        for px_, py_ in pts[2::3]:
+            pyxel.pset(int(round(px_)) - 2, int(round(py_)) - 3, WHITE)
+
+    def _splash_lift(self, b):
+        if self.splash_t <= 0.0:
+            return 0.0
+        k = self.splash_t / 0.6
+        return abs(math.sin((0.6 - self.splash_t) * 24.0 + b["ph"])) * 5.0 * k
+
+    def _draw_pit_back(self, t, front):
+        if not front:
+            # tub back rim and interior
+            pyxel.elli(160, 134, 82, 18, NAVY)
+            pyxel.elli(163, 136, 76, 14, SLATE)
+        for b in self.pit_balls:
+            if b["front"] != front:
+                continue
+            x = int(round(b["x"]))
+            y = int(round(b["y"] - self._splash_lift(b) + math.sin(t * 2.0 + b["ph"]) * 0.6))
+            r = int(round(b["r"]))
+            pyxel.circ(x, y, r + 1, NAVY)
+            pyxel.circ(x, y, r, b["col"])
+            pyxel.pset(x - max(1, r // 2), y - max(1, r // 2), WHITE)
+        if front:
+            # front wall of the tub
+            pyxel.rect(170, 148, 68, 20, NAVY)
+            pyxel.elli(166, 158, 76, 16, NAVY)
+            pyxel.rect(173, 148, 62, 20, BLUE)
+            pyxel.elli(169, 159, 70, 12, BLUE)
+            pyxel.rect(173, 148, 62, 2, SLATE)
+            pyxel.rect(173, 152, 3, 16, SLATE)
+
+    def draw(self):
+        t = self.app.time
+        self._draw_bg(t)
+        self._draw_playground()
+        # spectators
+        self.kero.draw(TEAL)
+        self.piyo.draw(TEAL)
+        # ball pit: back half, Puni, then front balls and tub wall
+        self._draw_pit_back(t, front=False)
+        shadow = TEAL if self.state in ("ready", "slide", "return") else MAROON
+        self.puni.draw(shadow)
+        self._draw_pit_back(t, front=True)
+        self._draw_particles()
+        if (self.state == "ready" and self.party_t <= 0.0
+                and self.idle_t > self.HINT_DELAY):
+            self.draw_hand_hint(self.READY[0], self.READY[1] - 22.0, t)
+        draw_star_row(120.0, 14.0, self.STARS_NEEDED, self.stars, empty_col=NAVY, gap=12)
+
+
+# ---------------------------------------------------------------------------
+# Activity 19: DOKO - "where is ...?": find the friend shown in the bubble
+# ---------------------------------------------------------------------------
+
+
+class DokoActivity(Activity):
+    """A cosy house with six windows; find the friend shown in the bubble."""
+
+    WIN_XS = (58.0, 120.0, 182.0)
+    WIN_YS = (102.0, 145.0)
+    SHUTTERS = (PINK, MINT, YELLOW, SLATE, PURPLE, CRIMSON)
+    STARS_NEEDED = 5
+    FOUND_TIME = 0.85
+    SHUFFLE_TIME = 0.5
+    PARTY_LEN = 2.1
+    HINT_DELAY = 2.6
+    TARGET_C = (186.0, 24.0)
+
+    def setup(self):
+        self.clouds = DEFAULT_CLOUDS
+        self.friends = []
+        self.creatures = []
+        slots = list(range(6))
+        self.rng.shuffle(slots)
+        for i, kind in enumerate(SPECIES):
+            c = Creature(self, kind, 0.0, 0.0, 9.5, i * 1.3 + 0.4)
+            c.move_t = 1e9
+            c.note_t = 1e9
+            c.blink_t = self.rng.uniform(1.2, 3.6)
+            self.friends.append({"kind": kind, "c": c, "slot": slots[i]})
+            self.creatures.append(c)
+        self.tufts = []
+        for _ in range(10):
+            if self.rng.random() < 0.5:
+                x = self.rng.choice((self.rng.uniform(4.0, 20.0), self.rng.uniform(220.0, 236.0)))
+                y = self.rng.uniform(158.0, 172.0)
+            else:
+                x = self.rng.uniform(8.0, 232.0)
+                y = self.rng.uniform(175.0, 177.0)
+            self.tufts.append((x, y, self.rng.choice((TEAL, MINT, TEAL))))
+        self.daisies = []
+        for _ in range(7):
+            if self.rng.random() < 0.5:
+                x = self.rng.choice((self.rng.uniform(5.0, 20.0), self.rng.uniform(220.0, 236.0)))
+                y = self.rng.uniform(155.0, 171.0)
+            else:
+                x = self.rng.uniform(10.0, 230.0)
+                y = self.rng.uniform(174.0, 176.0)
+            self.daisies.append((x, y, self.rng.choice((WHITE, YELLOW, PINK))))
+        self.phase = "play"
+        self.phase_t = 0.0
+        self.stars = 0
+        self.note_i = 0
+        self.wrong_i = 0
+        self.idle_t = 0.0
+        self.target_t = 0.0
+        self.target_kind = self.rng.choice(SPECIES)
+        self.found_kind = None
+
+    def enter(self):
+        self.idle_t = 0.0
+
+    # ---- helpers ---------------------------------------------------------
+    def _slot_xy(self, slot):
+        return self.WIN_XS[slot % 3], self.WIN_YS[slot // 3]
+
+    def _friend_at_slot(self, slot):
+        for f in self.friends:
+            if f["slot"] == slot:
+                return f
+        return None
+
+    def _target_friend(self):
+        for f in self.friends:
+            if f["kind"] == self.target_kind:
+                return f
+        return None
+
+    def _slot_at(self, px, py):
+        best = None
+        best_d = 1e9
+        for slot in range(6):
+            wx, wy = self._slot_xy(slot)
+            dx = abs(px - wx)
+            dy = abs(py - wy)
+            if dx <= 29.0 and dy <= 25.0:
+                d = dx * dx + dy * dy
+                if d < best_d:
+                    best_d = d
+                    best = slot
+        return best
+
+    def _found(self, f):
+        if self.phase != "play":
+            return
+        c = f["c"]
+        wx, wy = self._slot_xy(f["slot"])
+        c.happy = 1.3
+        c.sq = min(1.25, c.sq + 0.6)
+        c.sq_v = 0.0
+        if c.z <= 0.3:
+            c.vz = 95.0
+        self.stars += 1
+        self.note_i += 1
+        self.wrong_i = 0
+        self.idle_t = 0.0
+        self.target_t = 0.5
+        self.found_kind = f["kind"]
+        self._ring(wx, wy, 8.0, 52.0, YELLOW, 0.34)
+        self._ring(wx, wy, 5.0, 40.0, WHITE, 0.3)
+        self._burst_all(wx, wy - 4.0, n=9, speed=54.0,
+                        colors=(YELLOW, WHITE, PINK, MINT, ACCENTS[f["kind"]]))
+        self._hearts(wx, wy - 26.0, n=2)
+        self.play(3, SND_CLEAN)
+        self.play(2, SND_NOTE_BASE + ((self.note_i - 1) % 8))
+        self.queue(0.1, 3, VOICE[f["kind"]])
+        self.phase = "found"
+        self.phase_t = self.FOUND_TIME
+
+    def _miss(self, f):
+        c = f["c"]
+        wx, wy = self._slot_xy(f["slot"])
+        c.happy = max(c.happy, 0.8)
+        c.sq = min(1.2, c.sq + 0.5)
+        c.sq_v = 0.0
+        if c.z <= 0.3:
+            c.vz = 42.0
+        self.wrong_i += 1
+        self.target_t = 0.35
+        self._ring(wx, wy, 6.0, 30.0, WHITE, 0.26)
+        self._burst_stars(wx, wy - 4.0, n=3, speed=30.0, colors=(WHITE, YELLOW, PINK))
+        self.play(3, VOICE[f["kind"]])
+
+    def _start_shuffle(self):
+        self.phase = "shuffle"
+        self.phase_t = self.SHUFFLE_TIME
+        self.idle_t = 0.0
+        self.wrong_i = 0
+        self.play(3, SND_POP)
+        self._ring(120.0, 120.0, 10.0, 100.0, WHITE, 0.3)
+
+    def _finish_shuffle(self):
+        n = len(self.friends)
+        slots = list(range(n))
+        for _ in range(30):
+            self.rng.shuffle(slots)
+            if all(slots[i] != self.friends[i]["slot"] for i in range(n)):
+                break
+        for f, sl in zip(self.friends, slots):
+            f["slot"] = sl
+            c = f["c"]
+            c.z = 0.0
+            c.vz = 0.0
+            c.happy = 0.6
+            c.sq = min(1.2, c.sq + 0.4)
+            c.sq_v = 0.0
+        choices = [k for k in SPECIES if k != self.found_kind] or list(SPECIES)
+        self.target_kind = self.rng.choice(choices)
+        self.found_kind = None
+        self.phase = "play"
+        self.phase_t = 0.0
+        self.target_t = 0.45
+        self.idle_t = 0.0
+        self.play(3, SND_PEEK)
+        self._burst_all(120.0, 100.0, n=8, speed=48.0, colors=(YELLOW, WHITE, PINK, MINT))
+
+    def _start_party(self):
+        self.phase = "party"
+        self.phase_t = self.PARTY_LEN
+        self.stars = self.STARS_NEEDED
+        self._confetti(36)
+        self._ring(self.TARGET_C[0], self.TARGET_C[1], 12.0, 92.0, YELLOW, 0.5)
+        self._ring(120.0, 84.0, 16.0, 122.0, WHITE, 0.45)
+        self._hearts(120.0, 72.0, n=4)
+        for f in self.friends:
+            c = f["c"]
+            c.happy = 1.8
+            if c.z <= 0.3:
+                c.vz = 85.0
+        self.queue(0.05, 3, SND_FANFARE)
+
+    # ---- update ----------------------------------------------------------
+    def update(self, dt, inp):
+        if self.target_t > 0.0:
+            self.target_t = max(0.0, self.target_t - dt)
+        for f in self.friends:
+            c = f["c"]
+            c.update(dt)
+            wx, wy = self._slot_xy(f["slot"])
+            c.x = wx
+            c.y = wy + 1.0
+            c.tx, c.ty = c.x, c.y
+
+        if self.phase in ("found", "shuffle", "party"):
+            self.phase_t -= dt
+            if self.phase == "party":
+                if inp.pressed:
+                    self._ring(inp.px, inp.py, 4.0, 24.0, WHITE, 0.28)
+                    self._burst_all(inp.px, inp.py, n=6, speed=48.0)
+                    self.play(3, SND_POP)
+                elif inp.any_pressed:
+                    self._burst_all(120.0 + self.rng.uniform(-60.0, 60.0),
+                                    100.0 + self.rng.uniform(-30.0, 20.0), n=6, speed=48.0)
+                    self.play(2, SND_NOTE_BASE + (self.note_i % 8))
+                    self.note_i += 1
+            elif inp.pressed:
+                self._burst_stars(inp.px, inp.py, n=2, speed=24.0, colors=(WHITE, YELLOW))
+            if self.phase_t <= 0.0:
+                if self.phase == "found":
+                    if self.stars >= self.STARS_NEEDED:
+                        self._start_party()
+                    else:
+                        self._start_shuffle()
+                elif self.phase == "shuffle":
+                    self._finish_shuffle()
+                elif self.phase == "party":
+                    self.stars = 0
+                    self.note_i = 0
+                    self.wrong_i = 0
+                    self._start_shuffle()
+            self._update_particles(dt)
+            return
+
+        # ---- play: tap a window (or press any key) -------------------------
+        if inp.pressed:
+            slot = self._slot_at(inp.px, inp.py)
+            if slot is None:
+                self._ring(inp.px, inp.py, 2.0, 12.0, WHITE, 0.25)
+                self._burst_stars(inp.px, inp.py, n=2, speed=24.0)
+                self.play(3, SND_POP)
+            else:
+                f = self._friend_at_slot(slot)
+                if f is not None:
+                    if f["kind"] == self.target_kind:
+                        self._found(f)
+                    else:
+                        self._miss(f)
+        elif inp.any_pressed:
+            f = self._target_friend()
+            if f is not None:
+                self._found(f)
+        if inp.pressed or inp.held or inp.any_pressed:
+            self.idle_t = 0.0
+        else:
+            self.idle_t += dt
+        self._update_particles(dt)
+
+    # ---- drawing ---------------------------------------------------------
+    def _draw_bg(self, t):
+        pyxel.rect(0, 0, WIDTH, HEIGHT, SLATE)
+        # sun peeking up just left of the roof
+        pyxel.circ(92, 31, 11, YELLOW)
+        pyxel.circ(88, 27, 4, CREAM)
+        for cx0, cy0, sc, sp in self.clouds:
+            cx = (cx0 + t * sp * 2.2) % (WIDTH + 70.0) - 35.0
+            _cloud(cx, cy0 * 0.55 + 16.0, sc * 0.62, WHITE)
+        # lawn and garden
+        pyxel.rect(0, 148, WIDTH, 32, MINT)
+        pyxel.rect(0, 148, WIDTH, 2, TEAL)
+        for gx, gy, col in self.tufts:
+            x, y = int(gx), int(gy)
+            pyxel.line(x, y, x - 2, y - 4, col)
+            pyxel.line(x, y, x, y - 5, col)
+            pyxel.line(x, y, x + 2, y - 4, col)
+        for fx, fy, col in self.daisies:
+            x, y = int(fx), int(fy)
+            pyxel.line(x, y, x, y + 3, TEAL)
+            pyxel.circ(x, y, 2, col)
+            pyxel.pset(x, y, YELLOW)
+
+    def _draw_house(self, t):
+        # chimney and its puffs of smoke
+        pyxel.rect(46, 44, 14, 28, MAROON)
+        pyxel.rect(46, 44, 5, 28, BROWN)
+        pyxel.rect(43, 41, 20, 5, CREAM)
+        pyxel.rect(43, 45, 20, 1, MAROON)
+        for k in range(3):
+            sy = 38.0 - ((t * 9.0 + k * 9.0) % 24.0)
+            sx = 52.0 + k * 3.0 + math.sin(t * 2.0 + k) * 2.0
+            if sy > 6.0:
+                pyxel.circ(int(round(sx)), int(round(sy)), 3 if k == 0 else 2,
+                           WHITE if k == 0 else LGRAY)
+        # wall
+        pyxel.rect(28, 78, 184, 96, MAROON)
+        pyxel.rect(31, 81, 178, 90, CREAM)
+        # red tiled roof
+        pyxel.tri(120, 34, 6, 82, 234, 82, MAROON)
+        pyxel.tri(120, 40, 16, 80, 224, 80, CRIMSON)
+        for k in range(1, 4):
+            yy = 40 + k * 10
+            half = (yy - 40) * 104.0 / 40.0
+            pyxel.line(int(120 - half), yy, int(120 + half), yy, MAROON)
+        pyxel.line(118, 40, 122, 40, CREAM)
+
+    def _draw_window(self, i, t):
+        col, row = i % 3, i // 3
+        wx = int(self.WIN_XS[col])
+        wy = int(self.WIN_YS[row])
+        shutter = self.SHUTTERS[i]
+        # opening into the dim, cosy room
+        pyxel.rect(wx - 15, wy - 14, 30, 28, BLUE)
+        pyxel.rect(wx - 15, wy - 14, 30, 3, NAVY)
+        if self.phase == "shuffle":
+            # closed shutters while everybody swaps windows
+            pyxel.rect(wx - 15, wy - 14, 15, 28, shutter)
+            pyxel.rect(wx, wy - 14, 15, 28, shutter)
+            pyxel.line(wx, wy - 14, wx, wy + 13, NAVY)
+            pyxel.line(wx + 1, wy - 14, wx + 1, wy + 13, MAROON)
+            for k in range(1, 5):
+                yy = wy - 14 + k * 5 + 1
+                pyxel.line(wx - 13, yy, wx - 2, yy, NAVY)
+                pyxel.line(wx + 2, yy, wx + 13, yy, NAVY)
+        else:
+            f = self._friend_at_slot(i)
+            if f is not None:
+                c = f["c"]
+                c.x = float(wx)
+                c.y = float(wy + 1)
+                c.draw(BLUE)
+        # white window frame
+        pyxel.rect(wx - 19, wy - 18, 38, 4, CREAM)
+        pyxel.rect(wx - 19, wy + 14, 38, 4, CREAM)
+        pyxel.rect(wx - 19, wy - 14, 4, 28, CREAM)
+        pyxel.rect(wx + 15, wy - 14, 4, 28, CREAM)
+        pyxel.rectb(wx - 19, wy - 18, 38, 36, MAROON)
+        pyxel.rectb(wx - 15, wy - 14, 30, 28, MAROON)
+        # sill
+        pyxel.rect(wx - 22, wy + 18, 44, 5, CREAM)
+        pyxel.rect(wx - 22, wy + 22, 44, 1, MAROON)
+        # open shutters on both sides
+        for sx in (wx - 27, wx + 19):
+            pyxel.rect(sx, wy - 18, 8, 36, shutter)
+            pyxel.rectb(sx, wy - 18, 8, 36, MAROON)
+            for k in range(1, 4):
+                pyxel.line(sx + 1, wy - 18 + k * 9, sx + 6, wy - 18 + k * 9, NAVY)
+
+    def _draw_target(self, t):
+        tx, ty = int(self.TARGET_C[0]), int(self.TARGET_C[1])
+        # little speech-bubble tail pointing down at the house
+        pyxel.tri(tx - 8, ty + 16, tx - 2, ty + 31, tx + 7, ty + 17, MAROON)
+        pyxel.tri(tx - 5, ty + 16, tx - 1, ty + 26, tx + 3, ty + 17, WHITE)
+        pyxel.circ(tx + 2, ty + 3, 21, NAVY)
+        pyxel.circ(tx, ty, 21, MAROON)
+        pyxel.circ(tx, ty, 19, WHITE)
+        if self.phase == "shuffle":
+            self.app.big_text("?", tx, ty - 1, CRIMSON, scale=2)
+        else:
+            f = self._target_friend()
+            if f is not None:
+                c = f["c"]
+                keep = (c.x, c.y, c.tx, c.ty, c.r)
+                c.x = float(tx)
+                c.y = float(ty + 1)
+                if self.phase == "play":
+                    c.y += math.sin(t * 4.0) * 1.5
+                c.tx, c.ty = c.x, c.y
+                c.r = 11.5
+                c.draw(WHITE)
+                c.x, c.y, c.tx, c.ty, c.r = keep
+        if self.phase == "play":
+            rr = 23 + (1 if (self.frame // 7) % 2 == 0 else 0)
+            pyxel.circb(tx, ty, rr, YELLOW)
+        elif self.phase in ("found", "party"):
+            rr = 23 + (2 if self.target_t > 0.0 else 0)
+            pyxel.circb(tx, ty, rr, YELLOW)
+
+    def draw(self):
+        t = self.app.time
+        self._draw_bg(t)
+        self._draw_house(t)
+        for i in range(6):
+            self._draw_window(i, t)
+        self._draw_target(t)
+        if self.phase == "play" and (self.idle_t > self.HINT_DELAY or self.wrong_i >= 3):
+            f = self._target_friend()
+            if f is not None:
+                wx, wy = self._slot_xy(f["slot"])
+                rr = 1 if (self.frame // 7) % 2 == 0 else 0
+                pyxel.rectb(int(wx) - 30 - rr, int(wy) - 21 - rr, 60 + rr * 2, 42 + rr * 2, YELLOW)
+                pyxel.rectb(int(wx) - 31 - rr, int(wy) - 22 - rr, 62 + rr * 2, 44 + rr * 2, WHITE)
+                self.draw_hand_hint(wx + 24.0, wy + 10.0, t)
+        draw_star_row(120.0, 14.0, self.STARS_NEEDED, self.stars, empty_col=NAVY, gap=12)
+        self._draw_particles()
+
+
+# ---------------------------------------------------------------------------
 # Menu: a swipeable deck of twelve big picture cards
 # ---------------------------------------------------------------------------
 
@@ -3961,6 +5925,13 @@ class MenuActivity(Activity):
         ("TARGET", 10, CRIMSON, NAVY),
         ("AQUARIUM", 11, SLATE, NAVY),
         ("DRIVE", 12, YELLOW, MAROON),
+        ("SHAPES", 13, GRAY, PURPLE),
+        ("GARDEN", 14, PINK, TEAL),
+        ("ROLL", 15, SLATE, MAROON),
+        ("PUCHI", 16, YELLOW, PURPLE),
+        ("DANCE", 17, PURPLE, CRIMSON),
+        ("SLIDE", 18, SLATE, TEAL),
+        ("DOKO", 19, MINT, PURPLE),
     )
 
     def setup(self):
@@ -4439,9 +6410,172 @@ class MenuActivity(Activity):
             g.pset(wx, y + 8, NAVY)
         sparkle(cx + 16, cy - 12, YELLOW, 1, g=g)
 
+
+    def _icon_shapes(self, g, cx, cy, t):
+        bob = int(round(math.sin(t * 2.6) * 1.0))
+        draw_shape(g, 0, cx - 9, cy + 2 + bob, 7.5, YELLOW, NAVY, face=True)
+        draw_shape(g, 1, cx + 10, cy - 6, 6.3, MINT, NAVY)
+        draw_shape(g, 2, cx + 10, cy + 10, 5.4, PINK, NAVY)
+        sparkle(cx - 17, cy - 12, YELLOW, 1, g=g)
+
+    def _icon_garden(self, g, cx, cy, t):
+        sway = int(round(math.sin(t * 2.4) * 1.2))
+        # terracotta pot
+        g.rect(cx - 8, cy + 6, 16, 10, MAROON)
+        g.rect(cx - 6, cy + 7, 12, 8, BROWN)
+        g.rect(cx - 11, cy + 2, 22, 4, MAROON)
+        g.rect(cx - 9, cy + 3, 18, 1, BROWN)
+        # stem and leaves
+        tx = cx + sway
+        g.line(cx, cy + 2, tx, cy - 7, TEAL)
+        g.line(cx + 1, cy + 2, tx + 1, cy - 7, MINT)
+        g.elli(cx - 11, cy - 2, 8, 4, TEAL)
+        g.elli(cx - 10, cy - 1, 6, 2, MINT)
+        g.elli(cx + 3, cy - 4, 8, 4, TEAL)
+        g.elli(cx + 4, cy - 3, 6, 2, MINT)
+        # pink flower
+        for k in range(6):
+            ang = k * math.tau / 6.0 + 0.3
+            g.circ(tx + math.cos(ang) * 5.0, cy - 7.5 + math.sin(ang) * 5.0, 4.2, CRIMSON)
+        for k in range(6):
+            ang = k * math.tau / 6.0 + 0.3
+            g.circ(tx + math.cos(ang) * 5.0, cy - 7.5 + math.sin(ang) * 5.0, 3.2, PINK)
+        g.circ(tx, cy - 7.5, 4.2, CRIMSON)
+        g.circ(tx, cy - 7.5, 3.2, YELLOW)
+        g.pset(tx - 1, cy - 9, NAVY)
+        g.pset(tx + 1, cy - 9, NAVY)
+        sparkle(cx + 16, cy - 13, YELLOW, 1, g=g)
+        sparkle(cx - 16, cy - 11, WHITE, 1, g=g)
+
+    def _icon_roll(self, g, cx, cy, t):
+        bob = abs(math.sin(t * 3.2)) * 1.5
+        for px_, py_ in ((-9, -8), (8, -6), (-6, 2), (10, 4), (0, -1)):
+            g.circ(cx + px_, cy + py_, 2.6, NAVY)
+            g.circ(cx + px_, cy + py_, 1.8, BROWN)
+        for k in range(4):
+            g.pset(cx - 15 + k * 2, cy - 15 + k * 3, SLATE)
+        bx = cx - 3 + int(round(math.sin(t * 2.5) * 3.0))
+        by = cy + 6 - int(round(bob))
+        g.circ(bx, by, 6.5, NAVY)
+        g.circ(bx, by, 5.2, YELLOW)
+        g.circ(bx - 2, by - 2, 1.8, WHITE)
+        g.elli(cx - 16, cy + 12, 14, 6, NAVY)
+        g.elli(cx - 14, cy + 13, 10, 4, PINK)
+        g.elli(cx + 2, cy + 12, 14, 6, NAVY)
+        g.elli(cx + 4, cy + 13, 10, 4, MINT)
+        sparkle(cx + 15, cy - 13, YELLOW, 1, g=g)
+
+    def _icon_puchi(self, g, cx, cy, t):
+        g.rect(cx - 16, cy - 11, 32, 23, NAVY)
+        g.rect(cx - 14, cy - 9, 28, 19, LGRAY)
+        for j in range(2):
+            for i in range(3):
+                bx = cx - 9 + i * 9
+                by = cy - 5 + j * 9
+                if (i, j) == (1, 0):
+                    g.elli(bx - 3, by - 2, 7, 5, SLATE)
+                    g.elli(bx - 2, by - 1, 5, 3, GRAY)
+                else:
+                    g.elli(bx - 4, by - 3, 8, 6, SLATE)
+                    g.elli(bx - 3, by - 2, 6, 4, WHITE)
+                    g.pset(bx - 2, by + 1, LGRAY)
+        sparkle(cx + 15, cy - 12, YELLOW, 1, g=g)
+        sparkle(cx - 15, cy + 12, WHITE, 1, g=g)
+
+    def _icon_dance(self, g, cx, cy, t):
+        hop = int(round(abs(math.sin(t * 4.0)) * 2.0))
+        x, y = cx - 2, cy + 3 - hop
+        draw_note(cx + 12, cy - 11, YELLOW, g=g)
+        draw_note(cx - 11, cy - 13, WHITE, g=g)
+        # raised arms
+        g.line(x - 8, y - 3, x - 13, y - 8, CRIMSON)
+        g.line(x + 8, y - 3, x + 13, y - 8, CRIMSON)
+        g.circ(x - 13, y - 9, 2.2, CRIMSON)
+        g.circ(x + 13, y - 9, 2.2, CRIMSON)
+        # round dancing Puni
+        g.circ(x, y, 12.5, CRIMSON)
+        g.circ(x, y, 10.8, PINK)
+        g.elli(x - 5, y + 2, 11, 7, CREAM)
+        g.line(x, y - 11, x - 3, y - 14, CRIMSON)
+        g.circ(x - 4, y - 14, 2.0, CRIMSON)
+        for sx in (-1, 1):
+            g.line(x + sx * 4 - 2, y - 1, x + sx * 4, y - 3, NAVY)
+            g.line(x + sx * 4, y - 3, x + sx * 4 + 2, y - 1, NAVY)
+            g.circ(x + sx * 7, y + 2, 1.8, CRIMSON)
+        g.circ(x, y + 3, 3.5, NAVY)
+        g.circ(x, y + 4, 2.0, PINK)
+        # kicking feet
+        g.line(x - 4, y + 11, x - 8, y + 14, CRIMSON)
+        g.line(x + 4, y + 11, x + 8, y + 14, CRIMSON)
+        sparkle(cx + 16, cy - 6, YELLOW, 1, g=g)
+
+    def _icon_slide(self, g, cx, cy, t):
+        # ladder
+        g.rect(cx - 16, cy - 10, 3, 27, MAROON)
+        g.rect(cx - 10, cy - 10, 3, 27, MAROON)
+        for k in range(4):
+            g.rect(cx - 13, cy - 6 + k * 6, 4, 2, BROWN)
+        # platform
+        g.rect(cx - 17, cy - 13, 12, 4, MAROON)
+        g.rect(cx - 17, cy - 13, 12, 1, BROWN)
+        # curving yellow chute (sampled along a quadratic curve)
+        pts = []
+        for k in range(7):
+            u = k / 6.0
+            ox = (1 - u) ** 2 * -4.0 + 2 * (1 - u) * u * 6.0 + u * u * 15.0
+            oy = (1 - u) ** 2 * -10.0 + 2 * (1 - u) * u * -9.0 + u * u * 10.0
+            pts.append((ox, oy))
+        for ox, oy in pts:
+            g.circ(cx + ox, cy + oy, 4.2, MAROON)
+        for ox, oy in pts:
+            g.circ(cx + ox, cy + oy, 3.2, YELLOW)
+        # Puni at the top of the chute
+        hop = int(round(math.sin(t * 3.5) * 1.0))
+        px_, py_ = cx - 4, cy - 12 + hop
+        g.circ(px_, py_, 5.2, CRIMSON)
+        g.circ(px_, py_, 4.2, PINK)
+        g.pset(px_ - 2, py_ - 1, NAVY)
+        g.pset(px_ + 1, py_ - 1, NAVY)
+        g.line(px_, py_ - 5, px_ - 2, py_ - 6, CRIMSON)
+        # ball pit
+        for bx, by, col in ((cx + 6, cy + 13, SLATE), (cx + 12, cy + 14, YELLOW),
+                            (cx + 16, cy + 9, MINT)):
+            g.circ(bx, by, 3.4, NAVY)
+            g.circ(bx, by, 2.5, col)
+            g.pset(bx - 1, by - 1, WHITE)
+        sparkle(cx + 16, cy - 12, YELLOW, 1, g=g)
+
+
+    def _icon_doko(self, g, cx, cy, t):
+        hx = cx - 3
+        # little red-roofed house
+        g.tri(hx, cy - 16, hx - 15, cy - 3, hx + 15, cy - 3, MAROON)
+        g.tri(hx, cy - 12, hx - 11, cy - 4, hx + 11, cy - 4, CRIMSON)
+        g.rect(hx - 12, cy - 3, 24, 18, MAROON)
+        g.rect(hx - 10, cy - 1, 20, 14, CREAM)
+        # window with Puni peeking out
+        g.rect(hx - 7, cy + 1, 14, 10, NAVY)
+        g.rect(hx - 6, cy + 2, 12, 8, BLUE)
+        hop = int(round(math.sin(t * 3.0) * 0.8))
+        g.circ(hx, cy + 6 + hop, 4.6, CRIMSON)
+        g.circ(hx, cy + 6 + hop, 3.8, PINK)
+        g.pset(hx - 2, cy + 5 + hop, NAVY)
+        g.pset(hx + 1, cy + 5 + hop, NAVY)
+        g.rect(hx - 9, cy + 1, 2, 12, YELLOW)
+        g.rect(hx + 7, cy + 1, 2, 12, YELLOW)
+        g.rectb(hx - 7, cy + 1, 14, 10, MAROON)
+        # magnifying glass
+        g.circ(cx + 13, cy - 11, 4.6, NAVY)
+        g.circ(cx + 13, cy - 11, 3.6, SLATE)
+        g.circ(cx + 13, cy - 11, 2.2, LGRAY)
+        g.line(cx + 16, cy - 8, cx + 18, cy - 5, MAROON)
+        sparkle(cx - 17, cy - 10, YELLOW, 1, g=g)
+
     ICONS = ("_icon_poke", "_icon_balloons", "_icon_scribble", "_icon_bubbles",
              "_icon_blocks", "_icon_music", "_icon_peekaboo", "_icon_coloring",
-             "_icon_mole", "_icon_target", "_icon_aquarium", "_icon_drive")
+             "_icon_mole", "_icon_target", "_icon_aquarium", "_icon_drive",
+             "_icon_shapes", "_icon_garden", "_icon_roll", "_icon_puchi",
+             "_icon_dance", "_icon_slide", "_icon_doko")
 
 
 # ---------------------------------------------------------------------------
@@ -4479,7 +6613,7 @@ class App:
         self.wipe = None
 
         self.menu = MenuActivity(self)
-        # scene indices: 0 menu, 1..6 first page, 7..12 second page
+        # scene indices: 0 menu, 1..19 in the same order as the menu deck
         self.scenes = [
             self.menu,
             PokeActivity(self),
@@ -4494,6 +6628,13 @@ class App:
             TargetActivity(self),
             AquariumActivity(self),
             DriveActivity(self),
+            ShapesActivity(self),
+            GardenActivity(self),
+            RollActivity(self),
+            PuchiActivity(self),
+            DanceActivity(self),
+            SlideActivity(self),
+            DokoActivity(self),
         ]
         self.scene_index = 0
         self.scene = self.menu
@@ -4569,6 +6710,9 @@ class App:
             SND_BOING: "T300 Q88 @1 V104 O3 @GLI1{540,9} G16 C16 G8",
             SND_TOOT: "T280 Q80 @0 V98 O4 @ENV1{127,3,112,8,70,12,0} C16 R8 C16 R8 C8",
             SND_MUNCH: "T420 Q86 @1 V96 O5 @GLI1{420,7} E16 R16 E16 R16 C8",
+            SND_WATER: "T400 Q85 @1 V92 O5 @GLI1{420,6} C16 E16 G8",
+            SND_BELL: "T520 Q85 @2 V94 O6 E16 G8",
+            SND_WHEE: "T420 Q88 @0 V96 O5 @GLI1{520,8} G8 E8 C8",
             SND_DRUM_BASE + 0: "T320 Q80 @0 V115 O2 @ENV1{127,3,120,10,45,12,0} G8 @3 V75 O1 C16",
             SND_DRUM_BASE + 1: "T320 Q80 @0 V115 O2 @ENV1{127,3,120,10,45,12,0} A8 @3 V75 O1 C16",
             SND_DRUM_BASE + 2: "T320 Q80 @0 V115 O2 @ENV1{127,3,120,10,45,12,0} B8 @3 V75 O1 C16",
