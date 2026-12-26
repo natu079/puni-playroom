@@ -3,7 +3,9 @@
 Forty-eight no-fail activities starring the PUNI PUNI friends, on a
 swipeable 2x2 deck of big picture cards (twelve pages of four).  A little
 shuffle button next to the house button jumps straight to another random
-game, and every scene has its own background tune (four looping tracks):
+game (never one of the last few, and changing the tune when it can), a
+small speaker button on the menu turns the sound off and on, and every
+scene has its own background tune (four looping tracks):
   * POKE     - squish the six friends, collect flowers, bows and crowns
   * BALLOONS - pop floating balloons
   * SCRIBBLE - scribble rainbow crayon lines and magic stamps
@@ -28,10 +30,10 @@ game, and every scene has its own background tune (four looping tracks):
   * TRAIN    - wave the waiting friends aboard the train, then "toot toot!"
   * PICNIC   - toss snacks to three hungry friends on a picnic blanket
   * SNOWMAN  - roll three snowballs and dress the snowman for a party
-  * KAZU     - count along 1..5 as friends pop into the number line
-  * COUNT    - find the plate with as many cookies as the big number
-  * COLOR    - match the paint blob to the right paint bucket
-  * LETTER   - match the big letter to the right alphabet block
+  * KAZU     - count to 5, then a big two-row count all the way to 10
+  * COUNT    - find the plate with as many cookies (1-3, then 2-4, 3-5)
+  * COLOR    - match the paint blob to its bucket (colour + heart/star/ring)
+  * LETTER   - match the big letter to a block (A-C, then D-F, G-I)
   * PINBALL  - flip the ball off three cheerful bumpers
   * CATCH    - slide the basket and catch falling fruit
   * ICE      - drop wobbly ice-cream scoops onto the cone
@@ -90,6 +92,9 @@ HOME_HIT = 20.0
 # The "next game" shuffle button sits right beside the house button.
 NEXT_X, NEXT_Y, NEXT_R = 58, 20, 13
 NEXT_HIT = 18.0
+# A small speaker button in the top-right corner of the menu turns sound off/on.
+SOUND_X, SOUND_Y, SOUND_R = 213, 11, 10
+SOUND_HIT = 13.0
 # The eraser sits a little further in from the corner so the browser's
 # fullscreen button (HTML, top-right) never sits on top of it.
 CLEAR_X, CLEAR_Y = WIDTH - 34, 20
@@ -849,19 +854,62 @@ def _arc(cx, cy, r, a0, a1, col, n=7):
         px0, py0 = px1, py1
 
 
-def draw_next_icon(cx, cy):
-    """Round mint 'another game' shuffle button: two chasing arrows."""
+def draw_next_icon(cx, cy, t=0.0):
+    """Round mint 'another game' shuffle button: two slowly chasing arrows."""
     pyxel.circ(cx, cy, NEXT_R, TEAL)
     pyxel.circ(cx, cy, NEXT_R - 1, TEAL)
     pyxel.circ(cx, cy, NEXT_R - 2, MINT)
-    # two curved arrows chasing each other round a circle
-    _arc(cx, cy, 7.0, 205.0, 335.0, NAVY)
-    _arc(cx, cy, 7.0, 25.0, 155.0, NAVY)
-    # arrow head at the end of the top arc (pointing right/down)
-    pyxel.tri(cx + 10, cy + 1, cx + 5, cy - 5, cx + 3, cy + 2, CRIMSON)
-    # arrow head at the end of the bottom arc (pointing left/up)
-    pyxel.tri(cx - 10, cy - 1, cx - 5, cy + 5, cx - 3, cy - 2, CRIMSON)
+    spin = (t * 75.0) % 360.0
+    r = 6.0
+    _arc(cx, cy, r, spin + 205.0, spin + 335.0, NAVY)
+    _arc(cx, cy, r, spin + 25.0, spin + 155.0, NAVY)
+    for deg in (spin + 335.0, spin + 155.0):
+        th = math.radians(deg)
+        px_ = cx + math.cos(th) * r
+        py_ = cy + math.sin(th) * r
+        tx, ty = -math.sin(th), math.cos(th)
+        nx, ny = math.cos(th), math.sin(th)
+        pyxel.tri(int(round(px_ + tx * 4.6 + nx * 3.2)),
+                  int(round(py_ + ty * 4.6 + ny * 3.2)),
+                  int(round(px_ + tx * 4.6 - nx * 3.2)),
+                  int(round(py_ + ty * 4.6 - ny * 3.2)),
+                  int(round(px_ - tx * 0.6)), int(round(py_ - ty * 0.6)), CRIMSON)
     pyxel.circ(cx, cy, 1, WHITE)
+
+
+def draw_sound_icon(cx, cy, on):
+    """Small round speaker button on the menu (parent-facing sound on/off)."""
+    pyxel.circ(cx, cy, SOUND_R, CREAM)
+    pyxel.circb(cx, cy, SOUND_R, BROWN)
+    pyxel.circb(cx, cy, SOUND_R - 1, BROWN)
+    # speaker body: a little box with a cone opening to the right
+    pyxel.rect(cx - 7, cy - 2, 5, 4, NAVY)
+    pyxel.tri(cx - 3, cy, cx + 1, cy - 5, cx + 1, cy + 5, NAVY)
+    if on:
+        _arc(cx + 1, cy, 4.5, -52.0, 52.0, NAVY, n=5)
+        _arc(cx + 1, cy, 7.5, -52.0, 52.0, NAVY, n=5)
+    else:
+        pyxel.line(cx + 3, cy - 3, cx + 7, cy + 3, CRIMSON)
+        pyxel.line(cx + 4, cy - 3, cx + 8, cy + 3, CRIMSON)
+        pyxel.line(cx + 3, cy + 3, cx + 7, cy - 3, CRIMSON)
+        pyxel.line(cx + 4, cy + 3, cx + 8, cy - 3, CRIMSON)
+
+
+def _load_sound_pref():
+    """Remember the parent's sound choice in the browser (default: on)."""
+    try:
+        import js
+        return js.window.localStorage.getItem("pp_sound") != "off"
+    except Exception:
+        return True
+
+
+def _save_sound_pref(on):
+    try:
+        import js
+        js.window.localStorage.setItem("pp_sound", "on" if on else "off")
+    except Exception:
+        pass
 
 
 def draw_day_bg(t, clouds, flowers, tufts, sun_x=208, sun_y=34):
@@ -2219,15 +2267,15 @@ def draw_star(cx, cy, r, col, hi=WHITE, g=None):
         g.pset(cx, cy, hi)
 
 
-def draw_star_row(cx, cy, n, filled, empty_col=NAVY, gap=12):
+def draw_star_row(cx, cy, n, filled, empty_col=NAVY, gap=12, star_r=4):
     """A little row of progress stars (no numbers, no words)."""
     x0 = cx - (n - 1) * gap / 2.0
     for i in range(n):
         x = int(round(x0 + i * gap))
         if i < filled:
-            draw_star(x, cy, 4, YELLOW, WHITE)
+            draw_star(x, cy, star_r, YELLOW, WHITE)
         else:
-            pyxel.circb(x, cy, 3, empty_col)
+            pyxel.circb(x, cy, max(2, star_r - 1), empty_col)
             pyxel.pset(x, cy, empty_col)
 
 
@@ -7208,23 +7256,42 @@ class SnowmanActivity(Activity):
 
 
 class KazuActivity(Activity):
-    """Count 1..5: every tap brings one more friend to the party line."""
+    """Count along: 5 friends first, then a big count all the way to 10."""
 
     bgm = 1
-    STARS_NEEDED = 5
+    GOALS = (5, 10)
     PARTY_LEN = 2.0
     HINT_DELAY = 2.0
     SLOTS = (48.0, 84.0, 120.0, 156.0, 192.0)
     SEAT_Y = 128.0
+    WIDE_XS = (44.0, 82.0, 120.0, 158.0, 196.0)
+    WIDE_YS = (100.0, 132.0)
 
     def setup(self):
         self.clouds = DEFAULT_CLOUDS
+        self.level = 0
         self.friends = []
         self.creatures = []
         self._new_round()
 
-    def _new_round(self):
-        self.order = self.rng.sample(SPECIES, self.STARS_NEEDED)
+    def _goal(self):
+        return self.GOALS[self.level % len(self.GOALS)]
+
+    def _slot_xy(self, i):
+        if self._goal() <= 5:
+            return self.SLOTS[i], self.SEAT_Y
+        return self.WIDE_XS[i % 5], self.WIDE_YS[i // 5]
+
+    def _new_round(self, advance=False):
+        if advance:
+            self.level = (self.level + 1) % len(self.GOALS)
+        goal = self._goal()
+        if goal <= len(SPECIES):
+            self.order = self.rng.sample(SPECIES, goal)
+        else:
+            # 10 friends: every one of the six friends shows up at least once
+            self.order = (self.rng.sample(SPECIES, len(SPECIES))
+                          + self.rng.sample(SPECIES, goal - len(SPECIES)))
         self.friends = []
         self.creatures = []
         self.stars = 0
@@ -7237,14 +7304,16 @@ class KazuActivity(Activity):
         self.idle_t = 0.0
 
     def _add(self):
-        if self.party_t > 0.0 or len(self.friends) >= self.STARS_NEEDED:
+        goal = self._goal()
+        if self.party_t > 0.0 or len(self.friends) >= goal:
             return
         i = len(self.friends)
-        x = self.SLOTS[i]
-        c = Creature(self, self.order[i], x, self.SEAT_Y, 14, i * 1.3 + 0.3)
+        x, y = self._slot_xy(i)
+        radius = 14 if goal <= 5 else 13
+        c = Creature(self, self.order[i], x, y, radius, i * 1.3 + 0.3)
         c.move_t = 1e9
         c.note_t = 1e9
-        c.tx, c.ty = x, self.SEAT_Y
+        c.tx, c.ty = x, y
         c.happy = 1.0
         c.sq = 0.45
         c.vz = 66.0
@@ -7254,18 +7323,18 @@ class KazuActivity(Activity):
         self.note_i = self.stars
         self.num_t = 0.28
         self.idle_t = 0.0
-        self.play(2, SND_NOTE_BASE + i)
+        self.play(2, SND_NOTE_BASE + (i % 8))
         self.play(3, SND_POP)
-        self._ring(x, self.SEAT_Y - 10.0, 6.0, 34.0, WHITE, 0.28)
-        self._burst_all(x, self.SEAT_Y - 12.0, n=6, speed=46.0,
+        self._ring(x, y - 10.0, 6.0, 34.0, WHITE, 0.28)
+        self._burst_all(x, y - 12.0, n=6, speed=46.0,
                         colors=(ACCENTS[self.order[i]], YELLOW, WHITE, PINK))
-        self._hearts(x, self.SEAT_Y - 26.0, n=1)
-        if self.stars >= self.STARS_NEEDED:
+        self._hearts(x, y - 26.0, n=1)
+        if self.stars >= goal:
             self._start_party()
 
     def _start_party(self):
         self.party_t = self.PARTY_LEN
-        self.stars = self.STARS_NEEDED
+        self.stars = self._goal()
         self._confetti(36)
         self._ring(120.0, 118.0, 12.0, 108.0, YELLOW, 0.5)
         self.queue(0.05, 3, SND_FANFARE)
@@ -7295,9 +7364,9 @@ class KazuActivity(Activity):
                 self.play(2, SND_NOTE_BASE + (self.note_i % 8))
                 self.note_i += 1
             if self.party_t == 0.0:
-                self._new_round()
+                self._new_round(advance=True)
                 self.play(3, SND_POP)
-                self._ring(120.0, 126.0, 8.0, 46.0, WHITE, 0.3)
+                self._ring(120.0, 120.0, 8.0, 46.0, WHITE, 0.3)
             self._update_particles(dt)
             return
         if inp.pressed or inp.any_pressed:
@@ -7314,19 +7383,27 @@ class KazuActivity(Activity):
         pyxel.elli(86, 29, 68, 36, BROWN)
         pyxel.elli(88, 31, 64, 32, CREAM)
         n = len(self.friends)
+        goal = self._goal()
         bob = -int(round(abs(math.sin(self.num_t * 14.0)) * 4.0)) if self.num_t > 0.0 else 0
         self.app.big_text(str(n), 120, 48 + bob, NAVY, scale=4, shadow=LGRAY)
         sparkle(90 + 5 * n, 44, YELLOW if (self.frame // 7) % 2 == 0 else WHITE, 1)
         for c in self.friends:
             c.draw(TEAL)
         self._draw_particles()
-        if self.idle_t > self.HINT_DELAY and self.party_t <= 0.0 and n < self.STARS_NEEDED:
-            self.draw_hand_hint(self.SLOTS[n], self.SEAT_Y - 16.0, t)
-        draw_star_row(120.0, 14.0, self.STARS_NEEDED, self.stars, empty_col=NAVY, gap=12)
+        if self.idle_t > self.HINT_DELAY and self.party_t <= 0.0 and n < goal:
+            hx, hy = self._slot_xy(n)
+            self.draw_hand_hint(hx, hy - 16.0, t)
+        gap, star_r = (12, 4) if goal <= 5 else (6, 2)
+        draw_star_row(120.0, 14.0, goal, self.stars, empty_col=NAVY,
+                      gap=gap, star_r=star_r)
 
 
 class CountActivity(Activity):
-    """Count the cookies on each plate and tap the plate that matches."""
+    """Count the cookies on each plate and tap the plate that matches.
+
+    The first round uses 1-3; after each party the numbers grow gently
+    (2-4, then 3-5) and then start over from 1-3.
+    """
 
     bgm = 1
     STARS_NEEDED = 5
@@ -7335,36 +7412,38 @@ class CountActivity(Activity):
     POP_TIME = 0.35
     PLATE_XS = (52.0, 120.0, 188.0)
     PLATE_Y = 134.0
-    SETS = (1, 2, 3)
-    COOKIE_POS = {1: (0.0,), 2: (-9.0, 9.0), 3: (-13.0, 0.0, 13.0)}
+    LEVEL_SETS = ((1, 2, 3), (2, 3, 4), (3, 4, 5))
+    COOKIE_OFFSETS = {
+        1: (0.0,),
+        2: (-9.0, 9.0),
+        3: (-13.0, 0.0, 13.0),
+        4: (-16.5, -5.5, 5.5, 16.5),
+        5: (-20.0, -10.0, 0.0, 10.0, 20.0),
+    }
 
     def setup(self):
         self.clouds = DEFAULT_CLOUDS
+        self.level = 0
+        self._new_round()
+
+    def _new_round(self, advance=False):
+        if advance:
+            self.level = (self.level + 1) % len(self.LEVEL_SETS)
         self.stars = 0
         self.note_i = 0
         self.party_t = 0.0
+        self.pop_t = 0.0
+        self.wiggle = (-1, 0.0)
+        self.bounce = [0.0, 0.0, 0.0]
+        self.hint_t = 0.0
         self.idle_t = 0.0
-        self.pop_t = 0.0
-        self.num_t = 0.0
-        self.wiggle = (-1, 0.0)
-        self.bounce = [0.0, 0.0, 0.0]
-        self.hint_t = 0.0
-        self._new_round()
-
-    def _new_round(self):
-        self.stars = 0
-        self.note_i = 0
-        self.pop_t = 0.0
-        self.wiggle = (-1, 0.0)
-        self.bounce = [0.0, 0.0, 0.0]
-        self.hint_t = 0.0
         self._new_question()
 
     def _new_question(self):
-        counts = list(self.SETS)
-        self.rng.shuffle(counts)
-        self.counts = counts
-        self.target = self.rng.choice(counts)
+        pool = list(self.LEVEL_SETS[self.level % len(self.LEVEL_SETS)])
+        self.rng.shuffle(pool)
+        self.counts = pool
+        self.target = self.rng.choice(pool)
         self.num_t = 0.3
 
     def enter(self):
@@ -7440,7 +7519,7 @@ class CountActivity(Activity):
                 self.play(2, SND_NOTE_BASE + (self.note_i % 8))
                 self.note_i += 1
             if self.party_t == 0.0:
-                self._new_round()
+                self._new_round(advance=True)
                 self.play(3, SND_POP)
                 self._ring(120.0, 120.0, 8.0, 46.0, WHITE, 0.3)
             self._update_particles(dt)
@@ -7465,14 +7544,16 @@ class CountActivity(Activity):
             self.idle_t += dt
         self._update_particles(dt)
 
-    def _draw_cookie(self, cx, cy):
+    def _draw_cookie(self, cx, cy, r=7.0):
         x, y = int(round(cx)), int(round(cy))
-        pyxel.circ(x, y + 1, 8, TEAL)
-        pyxel.circ(x, y, 7, MAROON)
-        pyxel.circ(x, y, 6, BROWN)
+        ri = max(3, int(round(r)))
+        pyxel.circ(x, y + 1, ri + 1, TEAL)
+        pyxel.circ(x, y, ri + 1, MAROON)
+        pyxel.circ(x, y, ri, BROWN)
+        k = r / 7.0
         for dx, dy in ((-3, -2), (2, -3), (0, 2), (-2, 3), (3, 2)):
-            pyxel.pset(x + dx, y + dy, MAROON)
-        pyxel.pset(x - 3, y - 3, CREAM)
+            pyxel.pset(x + int(round(dx * k)), y + int(round(dy * k)), MAROON)
+        pyxel.pset(x - max(1, int(round(3 * k))), y - max(1, int(round(3 * k))), CREAM)
 
     def draw(self):
         t = self.app.time
@@ -7482,8 +7563,8 @@ class CountActivity(Activity):
         pyxel.elli(88, 31, 64, 32, CREAM)
         bob = -int(round(abs(math.sin(self.num_t * 14.0)) * 4.0)) if self.num_t > 0.0 else 0
         self.app.big_text(str(self.target), 120, 48 + bob, MAROON, scale=4, shadow=LGRAY)
-        sparkle(90, 42 + bob, YELLOW if (self.frame // 7) % 2 == 0 else WHITE, 1)
-        sparkle(150, 52 - bob, WHITE if (self.frame // 6) % 2 == 0 else YELLOW, 1)
+        sparkle(86, 42 + bob, YELLOW if (self.frame // 7) % 2 == 0 else WHITE, 1)
+        sparkle(154, 52 - bob, WHITE if (self.frame // 6) % 2 == 0 else YELLOW, 1)
         # plates with cookies
         for i, bx in enumerate(self.PLATE_XS):
             dx = 0.0
@@ -7495,8 +7576,10 @@ class CountActivity(Activity):
             pyxel.elli(int(x - 33), int(self.PLATE_Y - 8 + dy), 66, 24, MAROON)
             pyxel.elli(int(x - 29), int(self.PLATE_Y - 6 + dy), 58, 18, WHITE)
             pyxel.elli(int(x - 20), int(self.PLATE_Y - 3 + dy), 40, 10, LGRAY)
-            for off in self.COOKIE_POS[self.counts[i]]:
-                self._draw_cookie(x + off, self.PLATE_Y - 11 + dy)
+            count = self.counts[i]
+            r = 7.0 if count <= 3 else 5.0
+            for off in self.COOKIE_OFFSETS[count]:
+                self._draw_cookie(x + off, self.PLATE_Y - 11 + dy, r)
         self._draw_particles()
         if self.party_t <= 0.0 and self.pop_t <= 0.0 and (self.idle_t > self.HINT_DELAY or self.hint_t > 0.0):
             ci = self._correct_index()
@@ -7505,7 +7588,7 @@ class CountActivity(Activity):
 
 
 class ColorActivity(Activity):
-    """A paint blob appears; tap the matching paint bucket."""
+    """A paint blob appears; tap the matching bucket (colour + shape mark)."""
 
     bgm = 1
     STARS_NEEDED = 5
@@ -7514,26 +7597,22 @@ class ColorActivity(Activity):
     POP_TIME = 0.32
     BUCKET_XS = (60.0, 120.0, 180.0)
     BUCKET_COLS = (CRIMSON, YELLOW, SLATE)
+    # Each paint bucket also has its own shape badge so colour is not the
+    # only clue (red = heart, yellow = star, blue = ring).
+    MARKS = ("heart", "star", "circle")
     BUCKET_Y = 140.0
 
     def setup(self):
         self.clouds = DEFAULT_CLOUDS
+        self._new_round()
+
+    def _new_round(self):
         self.stars = 0
         self.note_i = 0
         self.party_t = 0.0
         self.idle_t = 0.0
         self.pop_t = 0.0
         self.blob_t = 0.0
-        self.wiggle = (-1, 0.0)
-        self.bounce = [0.0, 0.0, 0.0]
-        self.splash = None
-        self.hint_t = 0.0
-        self._new_round()
-
-    def _new_round(self):
-        self.stars = 0
-        self.note_i = 0
-        self.pop_t = 0.0
         self.wiggle = (-1, 0.0)
         self.bounce = [0.0, 0.0, 0.0]
         self.splash = None
@@ -7645,7 +7724,25 @@ class ColorActivity(Activity):
             self.idle_t += dt
         self._update_particles(dt)
 
-    def _draw_bucket(self, bx, col, dy, dx):
+    def _draw_mark(self, kind, cx, cy, r, col, bg):
+        x, y = int(round(cx)), int(round(cy))
+        if kind == "heart":
+            h = max(1, r // 2)
+            pyxel.circ(x - h, y - h, h, col)
+            pyxel.circ(x + h, y - h, h, col)
+            pyxel.tri(x - 2 * h, y, x + 2 * h, y, x, y + 2 * h, col)
+        elif kind == "star":
+            draw_star(x, y, max(2, r - 1), col, None)
+        else:
+            pyxel.circ(x, y, max(2, r - 1), col)
+            pyxel.circ(x, y, max(1, r - 3), bg)
+
+    def _draw_badge(self, kind, x, y):
+        pyxel.circ(x, y, 10, BROWN)
+        pyxel.circ(x, y, 9, CREAM)
+        self._draw_mark(kind, x, y, 6, NAVY, CREAM)
+
+    def _draw_bucket(self, i, bx, col, dy, dx):
         x = int(round(bx + dx))
         y = int(round(dy))
         pyxel.elli(x - 20, 152, 40, 7, TEAL)
@@ -7656,26 +7753,30 @@ class ColorActivity(Activity):
         pyxel.elli(x - 17, 127 + y, 34, 8, col)
         pyxel.elli(x - 13, 128 + y, 14, 4, WHITE if col != YELLOW else CREAM)
         pyxel.rect(x - 13, 142 + y, 4, 10, col)
-        pyxel.circ(x, 151 + y, 2, MAROON)
+        self._draw_badge(self.MARKS[i], x, 147 + y)
         sparkle(x + 12, 130 + y, WHITE, 1)
 
     def draw(self):
         t = self.app.time
         draw_day_bg(t, self.clouds, FLOWERS, TUFTS)
-        # the paint blob card
+        # the paint blob card with its shape mark
         bob = -int(round(abs(math.sin(self.blob_t * 14.0)) * 4.0)) if self.blob_t > 0.0 else 0
-        pyxel.circ(120, 48 + bob, 27, BROWN)
-        pyxel.circ(120, 48 + bob, 25, CREAM)
+        cyb = 48 + bob
+        pyxel.circ(120, cyb, 27, BROWN)
+        pyxel.circ(120, cyb, 25, CREAM)
         col = self.BUCKET_COLS[self.target_idx]
-        pyxel.circ(116, 46 + bob, 12, col)
-        pyxel.circ(127, 48 + bob, 10, col)
-        pyxel.circ(119, 52 + bob, 9, col)
-        pyxel.elli(104, 36 + bob, 20, 8, col)
-        pyxel.circ(108, 39 + bob, 3, WHITE)
-        pyxel.circ(138, 58 + bob, 3, col)
-        pyxel.pset(140, 62 + bob, col)
-        sparkle(142, 36 + bob, YELLOW if (self.frame // 6) % 2 == 0 else WHITE, 2)
-        # buckets
+        mark = self.MARKS[self.target_idx]
+        pyxel.circ(116, cyb - 2, 12, col)
+        pyxel.circ(127, cyb, 10, col)
+        pyxel.circ(119, cyb + 4, 9, col)
+        pyxel.elli(104, cyb - 12, 20, 8, col)
+        pyxel.circ(107, cyb - 8, 2, WHITE)
+        pyxel.circ(138, cyb + 10, 3, col)
+        pyxel.pset(140, cyb + 14, col)
+        self._draw_mark(mark, 121, cyb + 1, 11, NAVY, col)
+        self._draw_mark(mark, 120, cyb, 10, WHITE, col)
+        sparkle(143, cyb - 12, YELLOW if (self.frame // 6) % 2 == 0 else WHITE, 2)
+        # buckets, each with the same little shape badge
         for i, bx in enumerate(self.BUCKET_XS):
             dx = 0.0
             if self.wiggle[0] == i and self.wiggle[1] > 0.0:
@@ -7683,7 +7784,7 @@ class ColorActivity(Activity):
             dy = 0.0
             if self.bounce[i] > 0.0:
                 dy = -abs(math.sin(self.bounce[i] * 16.0)) * 7.0
-            self._draw_bucket(bx, self.BUCKET_COLS[i], dy, dx)
+            self._draw_bucket(i, bx, self.BUCKET_COLS[i], dy, dx)
         # falling paint drops while splashing
         if self.splash is not None:
             sp = self.splash
@@ -7700,38 +7801,41 @@ class ColorActivity(Activity):
 
 
 class LetterActivity(Activity):
-    """Match the big letter in the bubble to the right alphabet block."""
+    """Match the big letter in the bubble to the right alphabet block.
+
+    Starts with A-B-C; after each party the letters gently move on to
+    D-E-F and then G-H-I, then back to A-B-C again.
+    """
 
     bgm = 1
     STARS_NEEDED = 5
     PARTY_LEN = 2.0
     HINT_DELAY = 2.2
     POP_TIME = 0.34
-    LETTERS = ("A", "B", "C")
+    LETTER_SETS = (("A", "B", "C"), ("D", "E", "F"), ("G", "H", "I"))
     BLOCK_XS = (60.0, 120.0, 180.0)
     BLOCK_COLS = (PINK, MINT, YELLOW)
     BLOCK_Y = 134.0
 
     def setup(self):
         self.clouds = DEFAULT_CLOUDS
+        self.level = 0
+        self._new_round()
+
+    def _letters(self):
+        return self.LETTER_SETS[self.level % len(self.LETTER_SETS)]
+
+    def _new_round(self, advance=False):
+        if advance:
+            self.level = (self.level + 1) % len(self.LETTER_SETS)
         self.stars = 0
         self.note_i = 0
         self.party_t = 0.0
+        self.pop_t = 0.0
+        self.wiggle = (-1, 0.0)
+        self.bounce = [0.0, 0.0, 0.0]
+        self.hint_t = 0.0
         self.idle_t = 0.0
-        self.pop_t = 0.0
-        self.bub_t = 0.0
-        self.wiggle = (-1, 0.0)
-        self.bounce = [0.0, 0.0, 0.0]
-        self.hint_t = 0.0
-        self._new_round()
-
-    def _new_round(self):
-        self.stars = 0
-        self.note_i = 0
-        self.pop_t = 0.0
-        self.wiggle = (-1, 0.0)
-        self.bounce = [0.0, 0.0, 0.0]
-        self.hint_t = 0.0
         self._new_question()
 
     def _new_question(self):
@@ -7814,7 +7918,7 @@ class LetterActivity(Activity):
                 self.play(2, SND_NOTE_BASE + (self.note_i % 8))
                 self.note_i += 1
             if self.party_t == 0.0:
-                self._new_round()
+                self._new_round(advance=True)
                 self.play(3, SND_POP)
                 self._ring(120.0, 120.0, 8.0, 46.0, WHITE, 0.3)
             self._update_particles(dt)
@@ -7854,13 +7958,14 @@ class LetterActivity(Activity):
     def draw(self):
         t = self.app.time
         draw_day_bg(t, self.clouds, FLOWERS, TUFTS)
+        letters = self._letters()
         bob = -int(round(abs(math.sin(self.bub_t * 14.0)) * 4.0)) if self.bub_t > 0.0 else 0
         pyxel.circ(120, 48 + bob, 28, BROWN)
         pyxel.circ(120, 48 + bob, 26, CREAM)
-        self.app.big_text(self.LETTERS[self.target_idx], 120, 49 + bob, NAVY,
+        self.app.big_text(letters[self.target_idx], 120, 49 + bob, NAVY,
                           scale=4, shadow=LGRAY)
-        sparkle(92, 40 + bob, YELLOW if (self.frame // 7) % 2 == 0 else WHITE, 2)
-        sparkle(150, 54 - bob, WHITE if (self.frame // 6) % 2 == 0 else YELLOW, 2)
+        sparkle(91, 40 + bob, YELLOW if (self.frame // 7) % 2 == 0 else WHITE, 2)
+        sparkle(151, 54 - bob, WHITE if (self.frame // 6) % 2 == 0 else YELLOW, 2)
         for i, bx in enumerate(self.BLOCK_XS):
             dx = 0.0
             if self.wiggle[0] == i and self.wiggle[1] > 0.0:
@@ -7869,7 +7974,7 @@ class LetterActivity(Activity):
             if self.bounce[i] > 0.0:
                 dy = -abs(math.sin(self.bounce[i] * 16.0)) * 7.0
             self._draw_block(bx, self.BLOCK_COLS[i], dy, dx)
-            self.app.big_text(self.LETTERS[self.order[i]], bx + dx, self.BLOCK_Y + 1 + dy,
+            self.app.big_text(letters[self.order[i]], bx + dx, self.BLOCK_Y + 1 + dy,
                               NAVY, scale=3, shadow=WHITE)
         self._draw_particles()
         if self.party_t <= 0.0 and self.pop_t <= 0.0 and (self.idle_t > self.HINT_DELAY or self.hint_t > 0.0):
@@ -11752,15 +11857,15 @@ class MenuActivity(Activity):
         ("BLOCKS", 5, YELLOW, MAROON),
         ("MUSIC", 6, PURPLE, NAVY),
         ("PEEKABOO", 7, MINT, NAVY),
-        ("COLORING", 8, PINK, PURPLE),
+        ("PINBALL", 29, SLATE, NAVY),
         ("MOLE", 9, BROWN, MAROON),
         ("TARGET", 10, CRIMSON, NAVY),
         ("AQUARIUM", 11, SLATE, NAVY),
-        ("DRIVE", 12, YELLOW, MAROON),
+        ("ICE", 31, PINK, BROWN),
         ("SHAPES", 13, GRAY, PURPLE),
         ("GARDEN", 14, PINK, TEAL),
         ("ROLL", 15, SLATE, MAROON),
-        ("PUCHI", 16, YELLOW, PURPLE),
+        ("KAZU", 25, CREAM, BROWN),
         ("DANCE", 17, PURPLE, CRIMSON),
         ("SLIDE", 18, SLATE, TEAL),
         ("DOKO", 19, MINT, PURPLE),
@@ -11769,13 +11874,13 @@ class MenuActivity(Activity):
         ("TRAIN", 22, PINK, NAVY),
         ("PICNIC", 23, YELLOW, TEAL),
         ("SNOWMAN", 24, SLATE, PURPLE),
-        ("KAZU", 25, CREAM, BROWN),
+        ("PUCHI", 16, YELLOW, PURPLE),
         ("COUNT", 26, PINK, PURPLE),
         ("COLOR", 27, MINT, MAROON),
         ("LETTER", 28, YELLOW, TEAL),
-        ("PINBALL", 29, SLATE, NAVY),
+        ("COLORING", 8, PINK, PURPLE),
         ("CATCH", 30, MINT, BROWN),
-        ("ICE", 31, PINK, BROWN),
+        ("DRIVE", 12, YELLOW, MAROON),
         ("PIZZA", 32, YELLOW, CRIMSON),
         ("BOWLING", 33, CREAM, NAVY),
         ("DOMINO", 34, PURPLE, NAVY),
@@ -11797,6 +11902,7 @@ class MenuActivity(Activity):
 
     def setup(self):
         self.n_pages = (len(self.TILES) + self.PER_PAGE - 1) // self.PER_PAGE
+        self.card_of_scene = {tile[1]: i for i, tile in enumerate(self.TILES)}
         self.sel = 0
         self.page = 0.0        # target page (unbounded float, always whole)
         self.page_pos = 0.0    # page shown on screen (eased / dragged)
@@ -13115,13 +13221,13 @@ class MenuActivity(Activity):
         sparkle(cx - 14, cy - 7, WHITE, 1, g=g)
 
     ICONS = ("_icon_poke", "_icon_balloons", "_icon_scribble", "_icon_bubbles",
-             "_icon_blocks", "_icon_music", "_icon_peekaboo", "_icon_coloring",
-             "_icon_mole", "_icon_target", "_icon_aquarium", "_icon_drive",
-             "_icon_shapes", "_icon_garden", "_icon_roll", "_icon_puchi",
+             "_icon_blocks", "_icon_music", "_icon_peekaboo", "_icon_pinball",
+             "_icon_mole", "_icon_target", "_icon_aquarium", "_icon_ice",
+             "_icon_shapes", "_icon_garden", "_icon_roll", "_icon_kazu",
              "_icon_dance", "_icon_slide", "_icon_doko", "_icon_fireworks",
              "_icon_swing", "_icon_train", "_icon_picnic", "_icon_snowman",
-             "_icon_kazu", "_icon_count", "_icon_color", "_icon_letter",
-             "_icon_pinball", "_icon_catch", "_icon_ice", "_icon_pizza",
+             "_icon_puchi", "_icon_count", "_icon_color", "_icon_letter",
+             "_icon_coloring", "_icon_catch", "_icon_drive", "_icon_pizza",
              "_icon_bowling", "_icon_domino", "_icon_frog", "_icon_egg",
              "_icon_teeth", "_icon_fishing", "_icon_stars", "_icon_rainbow",
              "_icon_rocket", "_icon_robot", "_icon_piano", "_icon_magic",
@@ -13157,6 +13263,9 @@ class App:
         self.frame = 0
         self.sfx_q = []
         self.bgm = -1
+        self.sound_on = _load_sound_pref()
+        # The last few activities we visited (so "shuffle" never repeats them).
+        self.recent_scenes = []
         # Swallow the stray click that dismisses the web runtime's start prompt
         # (on touch screens that same tap can arrive on the canvas).
         self.lock_t = 0.45
@@ -13383,6 +13492,8 @@ class App:
     # ----------------------------------------------------------------- audio
 
     def _play(self, ch, idx):
+        if not self.sound_on:
+            return
         try:
             pyxel.play(ch, idx)
         except Exception:  # pragma: no cover
@@ -13433,18 +13544,41 @@ class App:
 
     # -------------------------------------------------------------- scenes
 
-    def _playm(self, idx):
+    def _playm(self, idx, force=False):
         """Start one of the looping background tunes (0..3)."""
+        changed = idx != self.bgm
         self.bgm = idx
+        if not self.sound_on or (not changed and not force):
+            return
         try:
             pyxel.playm(idx, loop=True)
         except Exception:  # pragma: no cover
             pass
 
+    def toggle_sound(self):
+        """Turn all sound off/on (the speaker button on the menu, or M)."""
+        self.sound_on = not self.sound_on
+        _save_sound_pref(self.sound_on)
+        if self.sound_on:
+            self._playm(self.bgm, force=True)
+            self._play(3, SND_POP)
+        else:
+            self.sfx_q = []
+            try:
+                pyxel.stop()
+            except Exception:  # pragma: no cover
+                pass
+
     def next_scene_index(self):
-        """Pick a random activity that is not the one we are in right now."""
-        choices = [i for i in range(1, len(self.scenes)) if i != self.scene_index]
-        return self.rng.choice(choices)
+        """Pick another activity: not the recent ones, and a fresh tune if possible."""
+        banned = set(self.recent_scenes[-3:])
+        banned.add(self.scene_index)
+        pool = [i for i in range(1, len(self.scenes)) if i not in banned]
+        if not pool:
+            pool = [i for i in range(1, len(self.scenes)) if i != self.scene_index]
+        cur_bgm = getattr(self.scene, "bgm", 0)
+        fresh = [i for i in pool if getattr(self.scenes[i], "bgm", 0) != cur_bgm]
+        return self.rng.choice(fresh if fresh else pool)
 
     def scene_tint(self, index):
         """Card colour of the activity with this scene index."""
@@ -13460,6 +13594,14 @@ class App:
         self.scene_index = index
         self.scene = self.scenes[index]
         self.sfx_q = []
+        if index != 0:
+            # remember which card we are playing, so Home returns to its page
+            self.menu.sel = self.menu.card_of_scene.get(index, 0)
+            if index in self.recent_scenes:
+                self.recent_scenes.remove(index)
+            self.recent_scenes.append(index)
+            if len(self.recent_scenes) > 3:
+                self.recent_scenes.pop(0)
         want = getattr(self.scene, "bgm", 0)
         if want != self.bgm:
             self._playm(want)
@@ -13534,6 +13676,15 @@ class App:
                 self.start_wipe(0, HOME_X, HOME_Y, CREAM)
             return
 
+        if self.scene_index == 0:
+            # speaker button in the menu corner (and the M key on a keyboard)
+            if inp.pressed and (inp.px - SOUND_X) ** 2 + (inp.py - SOUND_Y) ** 2 <= SOUND_HIT ** 2:
+                self.toggle_sound()
+                return
+            if pyxel.btnp(pyxel.KEY_M):
+                self.toggle_sound()
+                return
+
         if self.scene_index != 0 and inp.pressed:
             if (inp.px - HOME_X) ** 2 + (inp.py - HOME_Y) ** 2 <= HOME_HIT ** 2:
                 self._play(3, SND_POP)
@@ -13567,7 +13718,9 @@ class App:
         self.scene.draw()
         if self.scene_index != 0:
             draw_home_icon(HOME_X, HOME_Y)
-            draw_next_icon(NEXT_X, NEXT_Y)
+            draw_next_icon(NEXT_X, NEXT_Y, self.time)
+        else:
+            draw_sound_icon(SOUND_X, SOUND_Y, self.sound_on)
         self._draw_wipe()
 
 
