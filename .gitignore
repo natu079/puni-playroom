@@ -6,6 +6,7 @@ __pycache__/
 
 # Local scratch / exported build output
 .scratch/
+release/
 puni-playroom.html
 puni-playroom.pyxapp
 dist/
