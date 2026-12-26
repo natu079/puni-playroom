@@ -18,7 +18,7 @@
 | Screenshots | `01-menu-960x720.png` → `02-classic-games-960x720.png` → `03-new-games-960x720.png` → `04-gallery-1920x720.png` の順 |
 | Visibility | Public（公開前は Draft / Restricted のまま確認） |
 | Comments | 有効のままでOK |
-| AI生成アセット | なし（絵はすべてコード描画、音はMMLで合成。開発にはAIコーディング支援を利用） |
+| AI開示（AI Disclosure） | あり（Yes）。**Code / Graphics / Sound** を選択し、説明欄に「LLM支援でコード・描画コード・MMLを作成、画像生成AI・音声生成AIは未使用、開発者が確認・テスト」と記載 |
 | 想定URL | https://natunoastudio.itch.io/puni-playroom |
 
 ## Title
@@ -30,7 +30,7 @@ Puni Playroom
 ## Short description / Tagline
 
 ```text
-A gentle collection of 52 no-fail mini games for little ones (ages 2–3+). Just touch, swipe, or press any key — no reading, no timers, no ads.
+52 gentle no-fail mini games for little ones (2–3+). Touch, swipe or press any key — no reading, no timers, no ads.
 ```
 
 ## Long description (English)
@@ -66,6 +66,9 @@ There is nothing to read and nothing to lose. Every screen reacts to a simple ta
 - Pixel art and music are generated in code — no asset packs, no external media, no third-party ads or trackers.
 - The first load downloads the Pyxel / Pyodide runtime from kitao.dev (required to run Python in the browser). After that, the game is cached for offline play. The only data saved is the sound on/off preference in your browser.
 
+### AI disclosure
+- Developed with AI (LLM) assistance for the source code, pixel-art drawing code, and MML music. No image-generation or audio-generation services were used. All content was reviewed and tested by the developer before release. (See the AI Disclosure section on this page.)
+
 ### Controls
 - Touch / mouse: swipe cards to turn pages; tap a card to start; tap, drag, or trace inside a game.
 - Keyboard: arrow keys move around the menu, Space / Enter starts a game, any key plays, Esc returns to the menu (or quits from the menu).
@@ -96,6 +99,8 @@ Built with Pyxel 3.0.8 (Python), packaged for the browser with Pyxel Web. All ar
 - スマホやタブレットのホーム画面に追加すると、アイコンと名前「ぷにぷに」でアプリのように起動できます。
 - 横向きでのプレイがおすすめです。
 
+※このゲームは、コード・ドット絵の描画・MML音楽の制作にAIの支援を利用し、開発者が内容を確認・テストしています。画像生成AIや音声生成AIは使用していません。
+
 ブラウザですぐ遊べます: https://natu079.github.io/puni-playroom/
 ```
 
@@ -104,4 +109,5 @@ Built with Pyxel 3.0.8 (Python), packaged for the browser with Pyxel Web. All ar
 - スクリーンショットは最初の1枚をメニュー画面（`01-menu-960x720.png`）にすると、何のゲームか伝わりやすいです。
 - カバー画像は `store/screenshots/itch-cover-630x500.png` を使います。
 - 公開後に Devlog を1本出すとフォロワーに通知されます。短い文面は `store/itch/SUBMISSION.md` にあります。
+- プロジェクト編集画面の **AI Disclosure** は「Yes」にし、Code / Graphics / Sound を選択します（長文の補足があれば「LLM assistance for code, drawing code and MML; no image/audio generators; reviewed and tested by the developer」と記入）。
 - itch.io の iframe 内では、ブラウザの種類によっては全画面ボタンやオフラインキャッシュが制限されることがあります。公開前に必ず非ログインのプライベートウィンドウで、起動・音・タップ・全画面を確認してください。問題があれば「Click to launch in fullscreen」設定を優先してください。

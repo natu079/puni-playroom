@@ -48,9 +48,9 @@ mkdir -p release
    - `store/itch/page.md` の Title / Short description / Long description を貼り付け
    - Cover：`store/screenshots/itch-cover-630x500.png`
    - Screenshots：`01-menu-960x720.png`, `02-classic-games-960x720.png`, `03-new-games-960x720.png`, `04-gallery-1920x720.png` の順でアップロード
-   - AI 生成に関する質問：
-     - 画像・音声アセットはすべてコード描画／MML合成なので「AI-generated assets: No」
-     - 開発支援について聞かれた場合は「AI coding assistance used」と正直に記載
+   - AI 生成に関する質問（AI Disclosure）：**Yes** を選び、**Code / Graphics / Sound** を選択
+     - 補足欄：「Developed with AI (LLM) assistance for the source code, pixel-art drawing code, and MML music. No image-generation or audio-generation services were used. All content was reviewed and tested by the developer before release.」
+     - 画像生成AI・音声生成AIは未使用だが、コード・描画コード・MMLはAI支援で作成
    - Visibility：最初は Draft / Restricted のまま保存
 6. **公開前の確認（シークレットウィンドウで）**
    - [ ] 起動ボタンからゲームがロードされる（黒画面・404・無限ローディングがない）
