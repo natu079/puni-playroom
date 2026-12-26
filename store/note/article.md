@@ -1,4 +1,5 @@
 <!--
+公開済み（2026-12-27）：https://note.com/natu079/n/n681dce7e4e16
 note 投稿用の下書きです。
 - 見出し画像：store/screenshots/note-eyecatch-1280x670.png をアップロード（1280×670）
 - 本文中の画像：store/screenshots/ の画像をアップロード
@@ -63,7 +64,7 @@ BGMは6曲。やさしい毎日の曲、はずむ曲、夜のオルゴール、�
 
 - あそぶ：https://natu079.github.io/puni-playroom/
 - GitHub：https://github.com/natu079/puni-playroom
-- 技術的な話はZennにもまとめました（※Zenn公開後にURLを貼る）
+- 技術的な話はZennにもまとめました：https://zenn.dev/natu079/articles/a7ba9bd309174d
 
 ※この記事は、AIの支援を受けて下書きし、内容を確認して公開しています。
 

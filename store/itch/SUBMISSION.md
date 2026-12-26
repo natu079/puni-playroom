@@ -2,16 +2,18 @@
 
 itch.io は審査なし・無料で HTML5 ゲームを公開できます。PUNI PLAYROOM はすでにブラウザ版が完成しているので、ZIP をアップロードするだけで公開できます。
 
-## 現在の状態（2026-12-26）
+## 公開結果（2026-12-27）
 
-- **下書き・素材は準備済み。未投稿**（この環境では itch.io のログインが切れていたため、公開作業はログイン後に実施）
-- アカウント：`natunoastudio`（既存の Hoshimaru と同じ）
-- 想定公開URL：https://natunoastudio.itch.io/puni-playroom （2026-12-26 時点で未使用＝HTTP 404 を確認）
-- アップロード用ZIP：`release/puni-playroom-itch.zip`（約207KB・9ファイル、ZIP直下に `index.html`）
-- カバー：`store/screenshots/itch-cover-630x500.png`（630×500）
-- スクリーンショット：`store/screenshots/01-menu-960x720.png` ほか3枚
-- ページ文面：`store/itch/page.md`
-- 価格：無料（No payments）。広告・課金なし
+- **公開済み（Public）**
+- 公開URL：https://natunoastudio.itch.io/puni-playroom
+- 管理画面：https://itch.io/game/edit/5768264 （Game ID: `5768264`、Upload ID: `21971592`）
+- Devlog：https://natunoastudio.itch.io/puni-playroom/devlog/1915007/puni-playroom-is-out-52-gentle-mini-games-for-little-ones
+- アカウント：`natunoastudio`
+- 設定：Kind=HTML / "This file will be played in the browser" / Embed=Click to launch in fullscreen / Mobile friendly ON / No payments / Genre=Educational / Tags 9個 / Comments有効 / Visibility=Public
+- AI Disclosure：**Yes — Graphics, Sounds, Code**（Text & Dialog は未選択）。補足文：「Developed with AI (LLM) assistance for the source code, pixel-art drawing code, and MML music. No image-generation or audio-generation services were used. All content was reviewed and tested by the developer before release.」
+- アップロード済み：`release/puni-playroom-itch.zip`（155,702 bytes・9ファイル）、カバー `itch-cover-630x500.png`、スクリーンショット4枚（01-menu → 02-classic → 03-new → 04-gallery の順）
+- ページ文面：`store/itch/page.md` の英語ロング説明＋日本語紹介を掲載。ショート説明は120字制限に合わせ115字版を使用
+- 公開確認：未ログインでページ HTTP 200・タイトル「Puni Playroom by natunoastudio」を確認。「Run game」から itch の iframe（`html-classic.itch.zone`）でゲームが起動し、メニュー表示・クリック開始・Service Worker 制御・コンソールエラー0件を確認済み
 
 ## ZIP の作り直し
 

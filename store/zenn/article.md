@@ -3,7 +3,7 @@ title: "Pyxelで2〜3歳向けミニゲーム集を52本作った：子ども優
 emoji: "🧸"
 type: "tech"
 topics: ["pyxel", "python", "ゲーム制作", "個人開発", "設計"]
-published: false
+published: true
 ---
 
 ![PUNI PLAYROOM のゲーム画面](https://raw.githubusercontent.com/natu079/puni-playroom/main/docs/gallery.webp)
