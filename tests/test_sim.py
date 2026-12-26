@@ -49,58 +49,59 @@ class Base(unittest.TestCase):
             self.app.update()
         st["log"].clear()
         self.menu = self.app.scenes[0]
-        self.poke = self.app.scenes[1]
-        self.balloon = self.app.scenes[2]
-        self.scribble = self.app.scenes[3]
-        self.wash = self.app.scenes[4]
-        self.blocks = self.app.scenes[5]
-        self.music = self.app.scenes[6]
-        self.peekaboo = self.app.scenes[7]
-        self.coloring = self.app.scenes[8]
-        self.mole = self.app.scenes[9]
-        self.target = self.app.scenes[10]
-        self.aquarium = self.app.scenes[11]
-        self.drive = self.app.scenes[12]
-        self.shapes = self.app.scenes[13]
-        self.garden = self.app.scenes[14]
-        self.roll = self.app.scenes[15]
-        self.puchi = self.app.scenes[16]
-        self.dance = self.app.scenes[17]
-        self.slide = self.app.scenes[18]
-        self.doko = self.app.scenes[19]
-        self.fireworks = self.app.scenes[20]
-        self.swing = self.app.scenes[21]
-        self.train = self.app.scenes[22]
-        self.picnic = self.app.scenes[23]
-        self.snowman = self.app.scenes[24]
-        self.kazu = self.app.scenes[25]
-        self.count = self.app.scenes[26]
-        self.color = self.app.scenes[27]
-        self.letter = self.app.scenes[28]
-        self.pinball = self.app.scenes[29]
-        self.catch = self.app.scenes[30]
-        self.ice = self.app.scenes[31]
-        self.pizza = self.app.scenes[32]
-        self.bowling = self.app.scenes[33]
-        self.domino = self.app.scenes[34]
-        self.frog = self.app.scenes[35]
-        self.egg = self.app.scenes[36]
-        self.teeth = self.app.scenes[37]
-        self.fishing = self.app.scenes[38]
-        self.stars_game = self.app.scenes[39]
-        self.rainbow = self.app.scenes[40]
-        self.rocket = self.app.scenes[41]
-        self.robot = self.app.scenes[42]
-        self.piano = self.app.scenes[43]
-        self.magic = self.app.scenes[44]
-        self.dolphin = self.app.scenes[45]
-        self.trampoline = self.app.scenes[46]
-        self.pancake = self.app.scenes[47]
-        self.cuckoo = self.app.scenes[48]
-        self.curling = self.app.scenes[49]
-        self.basket = self.app.scenes[50]
-        self.cannon = self.app.scenes[51]
-        self.ring = self.app.scenes[52]
+        by_key = self.app.scene_by_key
+        self.poke = by_key["POKE"]
+        self.balloon = by_key["BALLOONS"]
+        self.scribble = by_key["SCRIBBLE"]
+        self.wash = by_key["BUBBLES"]
+        self.blocks = by_key["BLOCKS"]
+        self.music = by_key["MUSIC"]
+        self.peekaboo = by_key["PEEKABOO"]
+        self.coloring = by_key["COLORING"]
+        self.mole = by_key["MOLE"]
+        self.target = by_key["TARGET"]
+        self.aquarium = by_key["AQUARIUM"]
+        self.drive = by_key["DRIVE"]
+        self.shapes = by_key["SHAPES"]
+        self.garden = by_key["GARDEN"]
+        self.roll = by_key["ROLL"]
+        self.puchi = by_key["PUCHI"]
+        self.dance = by_key["DANCE"]
+        self.slide = by_key["SLIDE"]
+        self.doko = by_key["DOKO"]
+        self.fireworks = by_key["FIREWORKS"]
+        self.swing = by_key["SWING"]
+        self.train = by_key["TRAIN"]
+        self.picnic = by_key["PICNIC"]
+        self.snowman = by_key["SNOWMAN"]
+        self.kazu = by_key["KAZU"]
+        self.count = by_key["COUNT"]
+        self.color = by_key["COLOR"]
+        self.letter = by_key["LETTER"]
+        self.pinball = by_key["PINBALL"]
+        self.catch = by_key["CATCH"]
+        self.ice = by_key["ICE"]
+        self.pizza = by_key["PIZZA"]
+        self.bowling = by_key["BOWLING"]
+        self.domino = by_key["DOMINO"]
+        self.frog = by_key["FROG"]
+        self.egg = by_key["EGG"]
+        self.teeth = by_key["TEETH"]
+        self.fishing = by_key["FISHING"]
+        self.stars_game = by_key["STARS"]
+        self.rainbow = by_key["RAINBOW"]
+        self.rocket = by_key["ROCKET"]
+        self.robot = by_key["ROBOT"]
+        self.piano = by_key["PIANO"]
+        self.magic = by_key["MAGIC"]
+        self.dolphin = by_key["DOLPHIN"]
+        self.trampoline = by_key["TRAMPOLINE"]
+        self.pancake = by_key["PANCAKE"]
+        self.cuckoo = by_key["CUCKOO"]
+        self.curling = by_key["CURLING"]
+        self.basket = by_key["BASKET"]
+        self.cannon = by_key["CANNON"]
+        self.ring = by_key["RING"]
         st["log"].clear()
 
     # ---- pointer helpers --------------------------------------------------
@@ -136,8 +137,11 @@ class Base(unittest.TestCase):
         self.app.update()
         px._state["pressed"].discard(key)
 
-    def scene(self, idx):
-        self.app.open_scene(idx)
+    def scene(self, target):
+        """Open a scene by catalogue key (e.g. "BOWLING") or numeric index."""
+        if isinstance(target, str):
+            target = self.app.index_of(target)
+        self.app.open_scene(target)
         px._state["log"].clear()
 
     def tap_at(self, x, y):
@@ -224,6 +228,57 @@ class Base(unittest.TestCase):
 
 # ===========================================================================
 # Menu & app-level flow
+# ===========================================================================
+# CATALOGUE (the one table that adds / removes games)
+# ===========================================================================
+
+
+class CatalogueTests(Base):
+    def test_game_specs_is_the_single_source_of_truth(self):
+        specs = m.GAME_SPECS
+        self.assertEqual(len(specs), 52)
+        self.assertEqual(len({s.key for s in specs}), len(specs))
+        self.assertEqual(len({s.cls for s in specs}), len(specs))
+        self.assertEqual(len(self.app.scenes), len(specs) + 1)
+        self.assertIs(self.app.scenes[0], self.menu)
+        for i, spec in enumerate(specs, 1):
+            scene = self.app.scenes[i]
+            self.assertIsInstance(scene, spec.cls)
+            self.assertIs(self.app.scene_by_key[spec.key], scene)
+            self.assertEqual(self.app.index_of(spec.key), i)
+            self.assertTrue(issubclass(spec.cls, m.Activity))
+            self.assertEqual(scene.bgm, spec.bgm)
+            self.assertIn(spec.bgm, (0, 1, 2, 3, 4, 5))
+            self.assertEqual(spec.icon, "_icon_" + spec.key.lower())
+            self.assertTrue(callable(getattr(self.menu, spec.icon, None)), spec.icon)
+
+    def test_menu_tiles_and_icons_are_derived_from_the_catalogue(self):
+        specs = {s.key: s for s in m.GAME_SPECS}
+        # CARD_ORDER may still name a removed game; the deck builder ignores it
+        order = [key for key in self.menu.CARD_ORDER if key in specs]
+        self.assertEqual(len(order), len(set(order)))
+        self.assertEqual(len(self.menu.TILES), len(self.menu.ICONS))
+        self.assertEqual(len(self.menu.TILES), len(specs))
+        for i, (label, idx, fill, edge) in enumerate(self.menu.TILES):
+            spec = specs[label]
+            self.assertEqual(idx, self.app.index_of(label))
+            self.assertEqual((fill, edge), (spec.fill, spec.edge))
+            self.assertEqual(self.menu.ICONS[i], spec.icon)
+            self.assertIs(self.menu.card_of_scene[idx], i)
+
+    def test_building_a_deck_ignores_unknown_and_appends_unlisted_games(self):
+        tiles, icons = m._cards_from_catalogue(("RING", "NOT_A_GAME", "POKE", "RING"))
+        keys = [tile[0] for tile in tiles]
+        self.assertEqual(keys[:2], ["RING", "POKE"])
+        self.assertEqual(len(keys), len(m.GAME_SPECS))
+        self.assertEqual(len(set(keys)), len(keys))
+        self.assertEqual(keys[2:], [s.key for s in m.GAME_SPECS
+                                    if s.key not in ("RING", "POKE")])
+        self.assertEqual(icons[0], "_icon_ring")
+        self.assertEqual(icons[1], "_icon_poke")
+        self.assertEqual(tiles[0][1], self.app.index_of("RING"))
+
+
 # ===========================================================================
 
 
@@ -423,7 +478,7 @@ class MenuAndAppTests(Base):
 
     def test_home_button_is_big_and_never_leaks_into_an_activity(self):
         self.assertEqual((m.HOME_R, m.HOME_HIT), (14, 20.0))
-        self.scene(1)
+        self.scene("POKE")
         kero = next(c for c in self.poke.creatures if c.kind == "kero")
         # put Kero right behind the home button to prove the press is consumed
         kero.x, kero.y = float(m.HOME_X), float(m.HOME_Y)
@@ -437,7 +492,7 @@ class MenuAndAppTests(Base):
         self.assertEqual(self.poke.total_pokes, 0)
         self.assertEqual(kero.pokes, 0)
         # even 19px off-centre counts as a press on the big round button
-        self.scene(2)
+        self.scene("BALLOONS")
         self.press_at(m.HOME_X + 19.0, m.HOME_Y)
         self.assertIsNotNone(self.app.wipe)
         self.assertEqual(self.app.wipe["index"], 0)
@@ -447,7 +502,7 @@ class MenuAndAppTests(Base):
         self.assertEqual(self.balloon.step_note, 0)
 
     def test_escape_goes_home_with_wipe_then_quits_from_menu(self):
-        self.scene(2)
+        self.scene("BALLOONS")
         self.key(px.KEY_ESCAPE)
         self.assertIsNotNone(self.app.wipe)
         self.assertEqual(self.app.wipe["index"], 0)
@@ -547,7 +602,7 @@ class MenuAndAppTests(Base):
     def test_shuffle_button_big_hit_area_and_home_priority(self):
         app = self.app
         # 17px off-centre still counts as a press on the shuffle button
-        self.scene(3)
+        self.scene("SCRIBBLE")
         self.press_at(m.NEXT_X + 15.0, m.NEXT_Y + 8.0)
         self.assertIsNotNone(app.wipe)
         self.assertNotEqual(app.wipe["index"], 3)
@@ -556,7 +611,7 @@ class MenuAndAppTests(Base):
         self.assertNotEqual(app.scene_index, 0)
         self.assertNotEqual(app.scene_index, 3)
         # the house button still wins on its own side of the border
-        self.scene(3)
+        self.scene("SCRIBBLE")
         self.press_at(m.HOME_X + 19.0, m.HOME_Y)
         self.assertIsNotNone(app.wipe)
         self.assertEqual(app.wipe["index"], 0)
@@ -654,13 +709,13 @@ class MenuAndAppTests(Base):
         app.draw()
         self.release()
         # while muted, games still work but nothing is played
-        self.scene(1)
+        self.scene("POKE")
         self.freeze(self.poke)
         log.clear()
         self.key(px.KEY_SPACE)
         self.assertEqual(self.poke.total_pokes, 1)
         self.assertEqual(self.plays(), [])
-        self.app.open_scene(5)                          # would switch to tune 1
+        self.app.open_scene(self.app.index_of("BLOCKS"))  # would switch to tune 1
         self.assertEqual(app.bgm, 1)
         self.assertEqual(self.plays(), [])
         self.tap_at(m.HOME_X, m.HOME_Y)
@@ -716,37 +771,38 @@ class MenuAndAppTests(Base):
         app = self.app
         self.assertEqual(app.bgm, 0)
         px._state["log"].clear()
-        app.open_scene(1)                       # POKE keeps the menu tune
+        game = app.index_of
+        app.open_scene(game("POKE"))            # POKE keeps the menu tune
         self.assertEqual(app.bgm, 0)
         self.assertNotIn(("playm", 0), px._state["log"])
-        app.open_scene(5)                       # BLOCKS: bouncy tune
+        app.open_scene(game("BLOCKS"))          # BLOCKS: bouncy tune
         self.assertEqual(app.bgm, 1)
         self.assertIn(("playm", 1), px._state["log"])
         px._state["log"].clear()
-        app.open_scene(26)                      # COUNT shares tune 1: no restart
+        app.open_scene(game("COUNT"))           # COUNT shares tune 1: no restart
         self.assertEqual(app.bgm, 1)
         self.assertNotIn(("playm", 1), px._state["log"])
-        app.open_scene(37)                      # TEETH: calm night tune
+        app.open_scene(game("TEETH"))           # TEETH: calm night tune
         self.assertEqual(app.bgm, 2)
         self.assertIn(("playm", 2), px._state["log"])
         px._state["log"].clear()
-        app.open_scene(20)                      # FIREWORKS also tune 2
+        app.open_scene(game("FIREWORKS"))       # FIREWORKS also tune 2
         self.assertEqual(app.bgm, 2)
         self.assertNotIn(("playm", 2), px._state["log"])
-        app.open_scene(22)                      # TRAIN: happy march tune
+        app.open_scene(game("TRAIN"))           # TRAIN: happy march tune
         self.assertEqual(app.bgm, 3)
         self.assertIn(("playm", 3), px._state["log"])
         px._state["log"].clear()
-        app.open_scene(49)                      # CURLING: festival tune
+        app.open_scene(game("CURLING"))         # CURLING: festival tune
         self.assertEqual(app.bgm, 5)
         self.assertIn(("playm", 5), px._state["log"])
-        app.open_scene(50)                      # BASKET: sunny skipping tune
+        app.open_scene(game("BASKET"))          # BASKET: sunny skipping tune
         self.assertEqual(app.bgm, 4)
         self.assertIn(("playm", 4), px._state["log"])
-        app.open_scene(51)                      # CANNON shares tune 5
+        app.open_scene(game("CANNON"))          # CANNON shares tune 5
         self.assertEqual(app.bgm, 5)
         px._state["log"].clear()
-        app.open_scene(52)                      # RING shares tune 4
+        app.open_scene(game("RING"))            # RING shares tune 4
         self.assertEqual(app.bgm, 4)
         self.assertIn(("playm", 4), px._state["log"])
         app.open_scene(0)                       # home again: gentle menu tune
@@ -763,13 +819,13 @@ class MenuAndAppTests(Base):
         self.assertEqual(used, {0, 1, 2, 3, 4, 5})
 
     def test_open_scene_clears_queued_sfx_and_same_scene_is_noop(self):
-        self.scene(1)
+        self.scene("POKE")
         self.app.queue_sfx(0.05, 3, m.SND_POP)
-        self.app.open_scene(2)
+        self.app.open_scene(self.app.index_of("BALLOONS"))
         self.assertEqual(self.app.sfx_q, [])
-        self.scene(3)
-        self.app.open_scene(3)
-        self.assertEqual(self.app.scene_index, 3)
+        self.scene("SCRIBBLE")
+        self.app.open_scene(self.app.index_of("SCRIBBLE"))
+        self.assertEqual(self.app.scene_index, self.app.index_of("SCRIBBLE"))
         # queued sfx fires when its delay elapses
         self.app.queue_sfx(0.05, 3, m.SND_FANFARE)
         for _ in range(3):
@@ -777,7 +833,7 @@ class MenuAndAppTests(Base):
         self.assertIn(("play", 3, m.SND_FANFARE), px._state["log"])
 
     def test_every_key_and_pad_button_is_any_pressed_but_escape_is_not(self):
-        self.scene(1)
+        self.scene("POKE")
         self.freeze(self.poke)
         for key in m.ANY_KEYS:
             before = self.poke.total_pokes
@@ -788,7 +844,7 @@ class MenuAndAppTests(Base):
         self.assertEqual(len(set(m.ANY_KEYS)), len(m.ANY_KEYS))
 
     def test_holding_a_key_does_not_repeat(self):
-        self.scene(1)
+        self.scene("POKE")
         self.freeze(self.poke)
         px._state["held"] = {px.KEY_SPACE}
         for _ in range(20):
@@ -797,7 +853,7 @@ class MenuAndAppTests(Base):
         self.assertEqual(self.poke.total_pokes, 0)
 
     def test_pointer_mapping_and_audio_definitions(self):
-        self.scene(1)
+        self.scene("POKE")
         # mouse press at an empty spot makes sparkles, not a creature poke
         self.press_at(4, 176)
         self.release()
@@ -1509,7 +1565,7 @@ class BalloonTests(Base):
 class ScribbleTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(3)
+        self.scene("SCRIBBLE")
         self.s = self.scribble
         px._state["log"].clear()
 
@@ -1945,7 +2001,7 @@ class MusicTests(Base):
 class PeekabooTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(7)
+        self.scene("PEEKABOO")
         self.freeze(self.peekaboo)
         self.s = self.peekaboo
         px._state["log"].clear()
@@ -2072,7 +2128,7 @@ class PeekabooTests(Base):
 class ColoringTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(8)
+        self.scene("COLORING")
         self.s = self.coloring
         px._state["log"].clear()
 
@@ -2199,7 +2255,7 @@ class ColoringTests(Base):
 class MoleTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(9)
+        self.scene("MOLE")
         self.s = self.mole
         px._state["log"].clear()
 
@@ -2344,7 +2400,7 @@ class MoleTests(Base):
 class TargetTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(10)
+        self.scene("TARGET")
         self.freeze(self.target)
         self.s = self.target
         px._state["log"].clear()
@@ -2452,7 +2508,7 @@ class TargetTests(Base):
 class AquariumTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(11)
+        self.scene("AQUARIUM")
         self.s = self.aquarium
         px._state["log"].clear()
 
@@ -2579,7 +2635,7 @@ class AquariumTests(Base):
 class DriveTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(12)
+        self.scene("DRIVE")
         self.freeze(self.drive)
         self.s = self.drive
         px._state["log"].clear()
@@ -2729,7 +2785,7 @@ class DriveTests(Base):
 class ShapesTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(13)
+        self.scene("SHAPES")
         self.s = self.shapes
         px._state["log"].clear()
 
@@ -2865,7 +2921,7 @@ class ShapesTests(Base):
 class GardenTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(14)
+        self.scene("GARDEN")
         self.s = self.garden
         px._state["log"].clear()
 
@@ -2975,7 +3031,7 @@ class GardenTests(Base):
 class RollTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(15)
+        self.scene("ROLL")
         self.s = self.roll
         px._state["log"].clear()
 
@@ -3108,7 +3164,7 @@ class RollTests(Base):
 class PuchiTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(16)
+        self.scene("PUCHI")
         self.s = self.puchi
         px._state["log"].clear()
 
@@ -3211,7 +3267,7 @@ class PuchiTests(Base):
 class DanceTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(17)
+        self.scene("DANCE")
         self.freeze(self.dance)
         self.s = self.dance
         px._state["log"].clear()
@@ -3312,7 +3368,7 @@ class DanceTests(Base):
 class SlideTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(18)
+        self.scene("SLIDE")
         self.freeze(self.slide)
         self.s = self.slide
         px._state["log"].clear()
@@ -3442,7 +3498,7 @@ class SlideTests(Base):
 class DokoTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(19)
+        self.scene("DOKO")
         self.freeze(self.doko)
         self.s = self.doko
         px._state["log"].clear()
@@ -3599,7 +3655,7 @@ class DokoTests(Base):
 class FireworksTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(20)
+        self.scene("FIREWORKS")
         self.s = self.fireworks
         px._state["log"].clear()
 
@@ -3757,7 +3813,7 @@ class FireworksTests(Base):
 class SwingTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(21)
+        self.scene("SWING")
         self.s = self.swing
         px._state["log"].clear()
 
@@ -3917,7 +3973,7 @@ class SwingTests(Base):
 class TrainTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(22)
+        self.scene("TRAIN")
         self.s = self.train
         px._state["log"].clear()
 
@@ -4118,7 +4174,7 @@ class TrainTests(Base):
 class PicnicTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(23)
+        self.scene("PICNIC")
         self.s = self.picnic
         px._state["log"].clear()
 
@@ -4314,7 +4370,7 @@ class PicnicTests(Base):
 class SnowmanTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(24)
+        self.scene("SNOWMAN")
         self.s = self.snowman
         px._state["log"].clear()
 
@@ -4448,7 +4504,7 @@ class SnowmanTests(Base):
 class KazuTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(25)
+        self.scene("KAZU")
         self.s = self.kazu
         px._state["log"].clear()
 
@@ -4599,7 +4655,7 @@ class KazuTests(Base):
 class CountTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(26)
+        self.scene("COUNT")
         self.s = self.count
         px._state["log"].clear()
 
@@ -4772,7 +4828,7 @@ class CountTests(Base):
 class ColorTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(27)
+        self.scene("COLOR")
         self.s = self.color
         px._state["log"].clear()
 
@@ -4903,7 +4959,7 @@ class ColorTests(Base):
 class LetterTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(28)
+        self.scene("LETTER")
         self.s = self.letter
         px._state["log"].clear()
 
@@ -5030,7 +5086,7 @@ class LetterTests(Base):
 class PinballTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(29)
+        self.scene("PINBALL")
         self.s = self.pinball
         px._state["log"].clear()
 
@@ -5174,7 +5230,7 @@ class PinballTests(Base):
 class CatchTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(30)
+        self.scene("CATCH")
         self.s = self.catch
         px._state["log"].clear()
 
@@ -5299,7 +5355,7 @@ class CatchTests(Base):
 class IceTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(31)
+        self.scene("ICE")
         self.s = self.ice
         px._state["log"].clear()
 
@@ -5401,7 +5457,7 @@ class IceTests(Base):
 class PizzaTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(32)
+        self.scene("PIZZA")
         self.s = self.pizza
         px._state["log"].clear()
 
@@ -5501,7 +5557,7 @@ class PizzaTests(Base):
 class BowlingTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(33)
+        self.scene("BOWLING")
         self.s = self.bowling
         px._state["log"].clear()
 
@@ -5638,7 +5694,7 @@ class BowlingTests(Base):
 class DominoTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(34)
+        self.scene("DOMINO")
         self.s = self.domino
         px._state["log"].clear()
 
@@ -5746,7 +5802,7 @@ class DominoTests(Base):
 class FrogTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(35)
+        self.scene("FROG")
         self.s = self.frog
         px._state["log"].clear()
 
@@ -5864,7 +5920,7 @@ class FrogTests(Base):
 class EggTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(36)
+        self.scene("EGG")
         self.s = self.egg
         px._state["log"].clear()
 
@@ -5994,7 +6050,7 @@ class EggTests(Base):
 class TeethTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(37)
+        self.scene("TEETH")
         self.s = self.teeth
         px._state["log"].clear()
 
@@ -6124,7 +6180,7 @@ class TeethTests(Base):
 class FishingTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(38)
+        self.scene("FISHING")
         self.s = self.fishing
         px._state["log"].clear()
 
@@ -6246,7 +6302,7 @@ class FishingTests(Base):
 class StarsTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(39)
+        self.scene("STARS")
         self.s = self.stars_game
         px._state["log"].clear()
 
@@ -6338,7 +6394,7 @@ class StarsTests(Base):
 class RainbowTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(40)
+        self.scene("RAINBOW")
         self.s = self.rainbow
         px._state["log"].clear()
 
@@ -6427,7 +6483,7 @@ class RainbowTests(Base):
 class RocketTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(41)
+        self.scene("ROCKET")
         self.s = self.rocket
         px._state["log"].clear()
 
@@ -6524,7 +6580,7 @@ class RocketTests(Base):
 class RobotTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(42)
+        self.scene("ROBOT")
         self.s = self.robot
         px._state["log"].clear()
 
@@ -6615,7 +6671,7 @@ class RobotTests(Base):
 class PianoTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(43)
+        self.scene("PIANO")
         self.s = self.piano
         px._state["log"].clear()
 
@@ -6731,7 +6787,7 @@ class PianoTests(Base):
 class MagicTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(44)
+        self.scene("MAGIC")
         self.s = self.magic
         px._state["log"].clear()
 
@@ -6839,7 +6895,7 @@ class MagicTests(Base):
 class DolphinTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(45)
+        self.scene("DOLPHIN")
         self.s = self.dolphin
         px._state["log"].clear()
 
@@ -6944,7 +7000,7 @@ class DolphinTests(Base):
 class TrampolineTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(46)
+        self.scene("TRAMPOLINE")
         self.s = self.trampoline
         px._state["log"].clear()
 
@@ -7048,7 +7104,7 @@ class TrampolineTests(Base):
 class PancakeTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(47)
+        self.scene("PANCAKE")
         self.s = self.pancake
         px._state["log"].clear()
 
@@ -7156,7 +7212,7 @@ class PancakeTests(Base):
 class CuckooTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(48)
+        self.scene("CUCKOO")
         self.s = self.cuckoo
         px._state["log"].clear()
 
@@ -7256,7 +7312,7 @@ class CuckooTests(Base):
 class CurlingTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(49)
+        self.scene("CURLING")
         self.s = self.curling
         px._state["log"].clear()
 
@@ -7392,7 +7448,7 @@ class CurlingTests(Base):
 class BasketTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(50)
+        self.scene("BASKET")
         self.s = self.basket
         px._state["log"].clear()
 
@@ -7524,7 +7580,7 @@ class BasketTests(Base):
 class CannonTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(51)
+        self.scene("CANNON")
         self.s = self.cannon
         px._state["log"].clear()
 
@@ -7669,7 +7725,7 @@ class CannonTests(Base):
 class RingTests(Base):
     def setUp(self):
         super().setUp()
-        self.scene(52)
+        self.scene("RING")
         self.s = self.ring
         px._state["log"].clear()
 

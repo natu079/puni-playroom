@@ -234,7 +234,7 @@ bash scripts/build_web.sh
 python3 tests/test_sim.py
 ```
 
-Pyxel を起動せずに、テスト用の偽 `pyxel` モジュールでゲームロジックを検証します（**300テスト**）。2×2・全13ページのメニュー（短いフリック・長いドラッグ・指への追従・半分でページが変わる・端での折り返し・13個の点と矢印ボタン・タップとスワイプの見分け・カードの中心から始まるワイプ・キーボード／パッドの2×2移動・新しいあそびを早いページに混ぜた並び・最終13ページ目の4枚が新しい4あそび）、**シャッフルボタン**（あそびから別のあそびへワイプで移動・直近3回を避ける・なるべくBGMが変わる先を選ぶ・家ボタンとの優先順位・メニューでは出ない・シャッフル後の家ボタンがそのあそびのページに戻る）、**音のON/OFF**（メニューのスピーカーボタン・`M` キーはメニューだけ・消音中は鳴らない・もどすとBGMが再開）、**BGMの切り替え**（6曲の定義とシーンごとの曲・同じ曲では鳴らし直さない）、かず（5→10→5の段階）、すうじ（1〜3→2〜4→3〜5→1〜3とクッキーの並び）、もじ（A〜C→D〜F→G〜I）、いろの形の目印、アイドル時の指さしヒント、丸いワイプ画面切り替え、52のあそびそれぞれの成功パターン（ピンボールの反射とフリッパー、うけとめ・アイス・ピザの落下、ボーリングの全画面クリア、ドミノ、ぴょん、たまご、はみがき、つり、おほしさま、にじ、ロケット、ロボット、ぴあの、まほう、いるか、とらんぽりん、ほっとけーき、とけい、カーリング・バスケ・たいほう・わなげ を含む）、パーティーとリセット、大きな家ボタン・シャッフルボタン・消しゴムボタンの当たり判定、描画呼び出しのスモークテストを含みます。Pyxel のインストールは不要です。
+Pyxel を起動せずに、テスト用の偽 `pyxel` モジュールでゲームロジックを検証します（**303テスト**）。2×2・全13ページのメニュー（短いフリック・長いドラッグ・指への追従・半分でページが変わる・端での折り返し・13個の点と矢印ボタン・タップとスワイプの見分け・カタログ（`GAME_SPECS`）からカードとシーンが自動生成されること・カードの中心から始まるワイプ・キーボード／パッドの2×2移動・新しいあそびを早いページに混ぜた並び・最終13ページ目の4枚が新しい4あそび）、**シャッフルボタン**（あそびから別のあそびへワイプで移動・直近3回を避ける・なるべくBGMが変わる先を選ぶ・家ボタンとの優先順位・メニューでは出ない・シャッフル後の家ボタンがそのあそびのページに戻る）、**音のON/OFF**（メニューのスピーカーボタン・`M` キーはメニューだけ・消音中は鳴らない・もどすとBGMが再開）、**BGMの切り替え**（6曲の定義とシーンごとの曲・同じ曲では鳴らし直さない）、かず（5→10→5の段階）、すうじ（1〜3→2〜4→3〜5→1〜3とクッキーの並び）、もじ（A〜C→D〜F→G〜I）、いろの形の目印、アイドル時の指さしヒント、丸いワイプ画面切り替え、52のあそびそれぞれの成功パターン（ピンボールの反射とフリッパー、うけとめ・アイス・ピザの落下、ボーリングの全画面クリア、ドミノ、ぴょん、たまご、はみがき、つり、おほしさま、にじ、ロケット、ロボット、ぴあの、まほう、いるか、とらんぽりん、ほっとけーき、とけい、カーリング・バスケ・たいほう・わなげ を含む）、パーティーとリセット、大きな家ボタン・シャッフルボタン・消しゴムボタンの当たり判定、描画呼び出しのスモークテストを含みます。Pyxel のインストールは不要です。
 
 ## GitHub Pages
 
@@ -246,8 +246,9 @@ Pyxel を起動せずに、テスト用の偽 `pyxel` モジュールでゲー�
 main.py                     ゲーム本体（1ファイル）
 scripts/build_web.sh        Web 版ビルド（dist/index.html・sw.js・アイコン・manifest.json を生成）
 scripts/make_icons.py       ホーム画面アイコン（PNG）と manifest.json を生成（標準ライブラリのみ）
-tests/test_sim.py           ロジックテスト（300テスト）
+tests/test_sim.py           ロジックテスト（303テスト）
 tests/fake_pyxel.py         テスト用の偽 Pyxel
+DEVELOPING.md               改造ガイド（あそびの追加・廃止の手順）
 docs/*.webp                 README 用スクリーンショット（hero / ipad / gallery / portrait）
 .github/workflows/pages.yml GitHub Pages デプロイ
 ```
@@ -255,7 +256,8 @@ docs/*.webp                 README 用スクリーンショット（hero / ipad 
 ## 技術メモ
 
 - Pyxel 3.0.8 / 画面 240×180 / 30fps / 16色パレット
-- 構成は `menu → open_scene(index)` で切り替える `Activity` ベース（全53シーン：Menu / Poke / Balloon / Scribble / Wash / Blocks / Music / Peekaboo / Coloring / Mole / Target / Aquarium / Drive / Shapes / Garden / Roll / Puchi / Dance / Slide / Doko / Fireworks / Swing / Train / Picnic / Snowman / Kazu / Count / Color / Letter / Pinball / Catch / Ice / Pizza / Bowling / Domino / Frog / Egg / Teeth / Fishing / Stars / Rainbow / Rocket / Robot / Piano / Magic / Dolphin / Trampoline / Pancake / Cuckoo / Curling / Basket / Cannon / Ring）。`enter()` で入り直しの処理、`update(dt, inp)` と `draw()` が共通インターフェース。あそびごとの曲はクラス属性 `bgm`（0..5、既定0）で指定。`App.open_scene()` はシーンを開くたびに `menu.sel` をそのシーンのカード位置（`menu.card_of_scene`）に合わせるので、家ボタンでメニューへもどると必ず最後に遊んでいたあそびのページが開きます
+- 構成は `menu → open_scene(index)` で切り替える `Activity` ベース（全53シーン：Menu / Poke / Balloon / Scribble / Wash / Blocks / Music / Peekaboo / Coloring / Mole / Target / Aquarium / Drive / Shapes / Garden / Roll / Puchi / Dance / Slide / Doko / Fireworks / Swing / Train / Picnic / Snowman / Kazu / Count / Color / Letter / Pinball / Catch / Ice / Pizza / Bowling / Domino / Frog / Egg / Teeth / Fishing / Stars / Rainbow / Rocket / Robot / Piano / Magic / Dolphin / Trampoline / Pancake / Cuckoo / Curling / Basket / Cannon / Ring）。`enter()` で入り直しの処理、`update(dt, inp)` と `draw()` が共通インターフェース。あそびの登録・カードの並び・曲は、下の「ゲームのカタログ」だけで決まります。`App.open_scene()` はシーンを開くたびに `menu.sel` をそのシーンのカード位置（`menu.card_of_scene`）に合わせるので、家ボタンでメニューへもどると必ず最後に遊んでいたあそびのページが開きます
+- **ゲームのカタログ（`GAME_SPECS`）**：あそびを追加・廃止するための唯一の登録場所です。`GameSpec("キー", Activityクラス, カード上部の色, カードのふち色, bgm=0..5)` の1行から、シーン番号（1..N、メニューは0）・メニューの `TILES`・`ICONS`・`card_of_scene`・シャッフル候補を自動で組み立てます。`App.scenes` や `ICONS` を手で並べる必要はありません。カードの並びは `MenuActivity.CARD_ORDER` で決め、そこに書かなかったあそびは末尾に自動追加、消したあそびは無視されます。カードの絵は `_icon_<キー小文字>` を自動で呼びます。シーンは `app.scene_by_key["BOWLING"]`、番号は `app.index_of("BOWLING")` で引けます。手順は [DEVELOPING.md](DEVELOPING.md) にまとめています
 - **メニュー（2×2・全13ページのグリッド）**：カードは `104×64px`、`XS=(12,124)`・`YS=(23,91)` の4枚で1ページ（`PER_PAGE=4`、52枚で13ページ）。13ページ目の4枚は新しい カーリング・バスケ・たいほう・わなげ です。`page`（目標、整数）と `page_pos`（表示、連続値）を `SNAP_K=13` でイージングし、`(k - page_pos) * PAGE_STEP(266px)` の位置に前後ページを描画（`sel` は選択中のカード番号）。ページは `page_pos` を丸めたページに表示。押したカードが `drag["tile"]` に残り、`TAP_SLOP=10px` を超えたらページめくり（`page_pos = page0 - dx / 266` で指に追従、`round(page_pos)` が変わると音符）。離したときに移動が24px以上のフリックなら1ページ進め（折り返しあり）、それ以外は最も近いページへスナップ。動いていなければ押したカードを `_open`。ページが変わったときだけチャイム（`SND_SPARKLE`＋音符）。カードの並びは、1ページ目の定番4枚（ぷにぷに・ふうせん・おえかき・あわあわ）はそのままに、2〜4ページ目へ ピンボール（カード7）・アイス（カード11）・かず（カード15）を早めに混ぜ、押し出された ぬりえ・ドライブ・プチプチ は6〜7ページ目に移しています（シーン番号は変えていません）
 - **矢印・点・キーボード**：左右の大きな丸矢印 `(15,171)` / `(225,171)`（描画半径9・当たり半径16）と、中央の13個の点（間隔11px、両端は x=54 / 186、タップで一番近いページへ最短回りで移動）。カードが先に当たり判定をとるので、カードの上を押しただけではページはめくれません。`←` `→` は端で隣のページへ折り返し、`↑` `↓` は段の切り替え、`Space` 等で選択中のカードを開く（選択リングはキーボード操作のときだけ表示）
 - **カードの絵は1.5倍**：`ZoomPen` が `pset / line / rect / elli / circ / circb / tri` を拡大・平行移動して `pyxel` に転送し、既存の40px大のアイコン関数をそのまま 1.5倍（約60px）でカードに描きます。`sparkle / draw_heart / draw_note / draw_bubble / draw_star` は描画先 `g` を引数に取れるようにして対応。カードには絵だけを描き、ラベルは表示しません

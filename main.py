@@ -5,7 +5,7 @@ swipeable 2x2 deck of big picture cards (thirteen pages of four).  A little
 shuffle button next to the house button jumps straight to another random
 game (never one of the last few, and changing the tune when it can), a
 small speaker button on the menu turns the sound off and on, and every
-scene has its own background tune (four looping tracks):
+scene has its own background tune (six looping tracks):
   * POKE     - squish the six friends, collect flowers, bows and crowns
   * BALLOONS - pop floating balloons
   * SCRIBBLE - scribble rainbow crayon lines and magic stamps
@@ -66,7 +66,7 @@ picture menu.  A round shuffle button (next to the house) jumps to another
 random game behind an iris wipe.
 
 The menu is a touch-first grid of big picture cards (2x2 per page): swipe
-or flick left and right to turn the twelve pages (or tap the big round
+or flick left and right to turn the thirteen pages (or tap the big round
 arrows / the little dots), tap a card to play.  A friendly iris wipe carries
 the card's colour into the activity and back home again, so the change of
 screen is easy to follow for very young children.
@@ -1232,7 +1232,6 @@ class BalloonActivity(Activity):
         (CRIMSON, MAROON), (PURPLE, NAVY),
     )
 
-    bgm = 1
 
     def setup(self):
         self.clouds = DEFAULT_CLOUDS
@@ -1578,7 +1577,6 @@ class WashActivity(Activity):
         (PURPLE, MAROON), (BROWN, NAVY), (BLUE, NAVY),
     )
 
-    bgm = 4
 
     def setup(self):
         self.bx, self.by = 120.0, 112.0
@@ -1879,7 +1877,6 @@ class BlocksActivity(Activity):
     BLOCK_W = 46
     BLOCK_H = 15
 
-    bgm = 1
 
     def setup(self):
         self.clouds = DEFAULT_CLOUDS
@@ -2835,7 +2832,6 @@ class MoleActivity(Activity):
     STARS_NEEDED = 5
     PARTY_LEN = 1.7
 
-    bgm = 1
 
     def setup(self):
         self.clouds = DEFAULT_CLOUDS
@@ -3151,7 +3147,6 @@ class TargetActivity(Activity):
     PARTY_LEN = 2.0
     BALL_COLS = (SLATE, YELLOW, PINK, MINT, PURPLE)
 
-    bgm = 1
 
     def setup(self):
         self.clouds = DEFAULT_CLOUDS
@@ -4327,7 +4322,6 @@ class GardenActivity(Activity):
     PARTY_LEN = 2.3
     HINT_DELAY = 2.2
 
-    bgm = 4
 
     def setup(self):
         self.clouds = DEFAULT_CLOUDS
@@ -4656,7 +4650,6 @@ class RollActivity(Activity):
     PARTY_LEN = 2.0
     HINT_DELAY = 2.2
 
-    bgm = 1
 
     def setup(self):
         self.pegs = []
@@ -4902,7 +4895,6 @@ class PuchiActivity(Activity):
     HINT_DELAY = 2.2
     DRAG_REACH = 15.0
 
-    bgm = 1
 
     def setup(self):
         sx, sy, sw, sh = self.SHEET
@@ -5100,7 +5092,6 @@ class DanceActivity(Activity):
     MOVE_TIME = 0.55
     HINT_DELAY = 2.0
 
-    bgm = 3
 
     def setup(self):
         self.dancers = []
@@ -5611,7 +5602,6 @@ class DokoActivity(Activity):
     HINT_DELAY = 2.6
     TARGET_C = (186.0, 24.0)
 
-    bgm = 5
 
     def setup(self):
         self.clouds = DEFAULT_CLOUDS
@@ -6000,7 +5990,6 @@ class FireworksActivity(Activity):
     ROCKET_TIME = 0.28
     HOLD_GAP = 0.30
 
-    bgm = 2
 
     def setup(self):
         self.rockets = []
@@ -6203,7 +6192,6 @@ class SwingActivity(Activity):
     PARTY_LEN = 2.1
     HINT_DELAY = 2.0
 
-    bgm = 3
 
     def setup(self):
         self.clouds = DEFAULT_CLOUDS
@@ -6407,7 +6395,6 @@ class TrainActivity(Activity):
     CAR_COLS = ((PINK, CRIMSON), (YELLOW, BROWN), (MINT, TEAL))
     ENGINE_X = 16.0
 
-    bgm = 3
 
     def setup(self):
         self.clouds = DEFAULT_CLOUDS
@@ -7051,7 +7038,6 @@ class SnowmanActivity(Activity):
     DROP_TIME = 0.28
     BALLS = ((120.0, 131.0, 23.0), (120.0, 102.0, 17.5), (120.0, 74.0, 13.5))
 
-    bgm = 3
 
     def setup(self):
         self.stage = 0
@@ -7271,7 +7257,6 @@ class SnowmanActivity(Activity):
 class KazuActivity(Activity):
     """Count along: 5 friends first, then a big count all the way to 10."""
 
-    bgm = 1
     GOALS = (5, 10)
     PARTY_LEN = 2.0
     HINT_DELAY = 2.0
@@ -7418,7 +7403,6 @@ class CountActivity(Activity):
     (2-4, then 3-5) and then start over from 1-3.
     """
 
-    bgm = 1
     STARS_NEEDED = 5
     PARTY_LEN = 2.0
     HINT_DELAY = 2.2
@@ -7603,7 +7587,6 @@ class CountActivity(Activity):
 class ColorActivity(Activity):
     """A paint blob appears; tap the matching bucket (colour + shape mark)."""
 
-    bgm = 1
     STARS_NEEDED = 5
     PARTY_LEN = 2.0
     HINT_DELAY = 2.2
@@ -7820,7 +7803,6 @@ class LetterActivity(Activity):
     D-E-F and then G-H-I, then back to A-B-C again.
     """
 
-    bgm = 1
     STARS_NEEDED = 5
     PARTY_LEN = 2.0
     HINT_DELAY = 2.2
@@ -7998,7 +7980,6 @@ class LetterActivity(Activity):
 class PinballActivity(Activity):
     """A tiny friendly pinball table: boing off the three bumpers!"""
 
-    bgm = 1
     STARS_NEEDED = 6
     PARTY_LEN = 2.2
     HINT_DELAY = 2.4
@@ -8222,7 +8203,6 @@ class PinballActivity(Activity):
 class CatchActivity(Activity):
     """Catch the falling fruit in a wiggly basket."""
 
-    bgm = 4
     STARS_NEEDED = 6
     PARTY_LEN = 2.2
     HINT_DELAY = 2.0
@@ -8424,7 +8404,6 @@ class CatchActivity(Activity):
 class IceActivity(Activity):
     """Tap to drop wobbly ice-cream scoops onto the cone."""
 
-    bgm = 1
     STARS_NEEDED = 5
     PARTY_LEN = 2.0
     HINT_DELAY = 2.0
@@ -8580,7 +8559,6 @@ class IceActivity(Activity):
 class PizzaActivity(Activity):
     """Tap to rain tasty toppings onto the pizza, then ding!"""
 
-    bgm = 1
     STARS_NEEDED = 6
     PARTY_LEN = 2.2
     HINT_DELAY = 2.0
@@ -8758,7 +8736,6 @@ class PizzaActivity(Activity):
 class BowlingActivity(Activity):
     """Tap to roll the ball down the little lane and knock the pins over."""
 
-    bgm = 5
     STARS_NEEDED = 5
     PARTY_LEN = 2.2
     HINT_DELAY = 2.2
@@ -8970,7 +8947,6 @@ class BowlingActivity(Activity):
 class DominoActivity(Activity):
     """Tap once and watch twelve colourful dominoes topple in a wave."""
 
-    bgm = 1
     STARS_NEEDED = 5
     PARTY_LEN = 2.2
     HINT_DELAY = 2.0
@@ -9133,7 +9109,6 @@ class DominoActivity(Activity):
 class FrogActivity(Activity):
     """Tap to help Kero hop across the lily pads to the lotus flower."""
 
-    bgm = 1
     STARS_NEEDED = 5
     PARTY_LEN = 2.0
     HINT_DELAY = 2.0
@@ -9333,7 +9308,6 @@ class FrogActivity(Activity):
 class EggActivity(Activity):
     """Tap the three eggs in the nest and meet the baby friends inside."""
 
-    bgm = 1
     STARS_NEEDED = 3
     PARTY_LEN = 2.0
     HINT_DELAY = 2.0
@@ -9576,7 +9550,6 @@ def draw_fish(cx, cy, col, flip=1, g=None):
 class TeethActivity(Activity):
     """Scrub the six yellow spots off a big smiling mouth with a toothbrush."""
 
-    bgm = 2
     STARS_NEEDED = 6
     PARTY_LEN = 2.0
     HINT_DELAY = 2.2
@@ -9774,7 +9747,6 @@ class TeethActivity(Activity):
 class FishingActivity(Activity):
     """Dock, rod and bobber: tap and a fish comes flying to the bucket."""
 
-    bgm = 2
     STARS_NEEDED = 5
     PARTY_LEN = 2.0
     HINT_DELAY = 2.2
@@ -10002,7 +9974,6 @@ class FishingActivity(Activity):
 class StarsActivity(Activity):
     """Tap the night sky to light a garland of five twinkling stars."""
 
-    bgm = 2
     STARS_NEEDED = 5
     PARTY_LEN = 2.3
     HINT_DELAY = 2.2
@@ -10158,7 +10129,6 @@ class StarsActivity(Activity):
 class RainbowActivity(Activity):
     """Tap to paint a big rainbow, one bright band at a time."""
 
-    bgm = 2
     STARS_NEEDED = 6
     PARTY_LEN = 2.4
     HINT_DELAY = 2.0
@@ -10306,7 +10276,6 @@ class RainbowActivity(Activity):
 class RocketActivity(Activity):
     """Tap five times to charge the countdown, then whoosh - liftoff!"""
 
-    bgm = 2
     STARS_NEEDED = 5
     PARTY_LEN = 2.0
     HINT_DELAY = 2.0
@@ -10523,7 +10492,6 @@ class RocketActivity(Activity):
 class RobotActivity(Activity):
     """Tap four times to build a friendly robot, then watch it dance."""
 
-    bgm = 3
     STARS_NEEDED = 4
     PARTY_LEN = 2.0
     HINT_DELAY = 2.0
@@ -10719,7 +10687,6 @@ class RobotActivity(Activity):
 class PianoActivity(Activity):
     """A rainbow xylophone: tap the bars to play five notes and light them all."""
 
-    bgm = 1
     STARS_NEEDED = 5
     PARTY_LEN = 2.2
     HINT_DELAY = 2.0
@@ -10872,7 +10839,6 @@ class PianoActivity(Activity):
 class MagicActivity(Activity):
     """Tap the magician's hat: friends pop out one by one with a sparkle."""
 
-    bgm = 1
     STARS_NEEDED = 5
     PARTY_LEN = 2.0
     HINT_DELAY = 2.0
@@ -11068,7 +11034,6 @@ class MagicActivity(Activity):
 class DolphinActivity(Activity):
     """Tap and a dolphin leaps through the floating ring: splash, sparkle!"""
 
-    bgm = 2
     STARS_NEEDED = 5
     PARTY_LEN = 2.0
     HINT_DELAY = 2.2
@@ -11264,7 +11229,6 @@ class DolphinActivity(Activity):
 class TrampolineActivity(Activity):
     """Puni bounces on a trampoline; tap to add a big boing-y boost!"""
 
-    bgm = 1
     STARS_NEEDED = 5
     PARTY_LEN = 2.0
     HINT_DELAY = 2.0
@@ -11405,7 +11369,6 @@ class TrampolineActivity(Activity):
 class PancakeActivity(Activity):
     """Tap the pan to flip pancakes, one by one, onto a growing stack."""
 
-    bgm = 1
     STARS_NEEDED = 5
     PARTY_LEN = 2.2
     HINT_DELAY = 2.0
@@ -11585,7 +11548,6 @@ class PancakeActivity(Activity):
 class CuckooActivity(Activity):
     """A friendly cuckoo clock: every tap pops the little bird out with a song."""
 
-    bgm = 2
     STARS_NEEDED = 5
     PARTY_LEN = 2.2
     HINT_DELAY = 2.2
@@ -11783,7 +11745,6 @@ class CuckooActivity(Activity):
 class CurlingActivity(Activity):
     """Slide curling stones across the ice and into the house rings."""
 
-    bgm = 5
     STARS_NEEDED = 5
     PARTY_LEN = 2.0
     HINT_DELAY = 2.0
@@ -11980,7 +11941,6 @@ class CurlingActivity(Activity):
 class BasketActivity(Activity):
     """Shoot soft basketballs through a swaying toy hoop."""
 
-    bgm = 4
     STARS_NEEDED = 5
     PARTY_LEN = 2.0
     HINT_DELAY = 2.0
@@ -12173,7 +12133,6 @@ class BasketActivity(Activity):
 class CannonActivity(Activity):
     """Fire a bouncy cannonball at a block pyramid and watch it scatter."""
 
-    bgm = 5
     STARS_NEEDED = 5
     PARTY_LEN = 2.0
     HINT_DELAY = 2.0
@@ -12417,7 +12376,6 @@ class CannonActivity(Activity):
 class RingActivity(Activity):
     """Toss colourful rings onto three festival bottles."""
 
-    bgm = 4
     STARS_NEEDED = 5
     PARTY_LEN = 2.0
     HINT_DELAY = 2.0
@@ -12622,7 +12580,119 @@ class RingActivity(Activity):
 
 
 # ---------------------------------------------------------------------------
-# Menu: a swipeable deck of twelve big picture cards
+# Game catalogue: the single place to add, remove or reorder a game
+# ---------------------------------------------------------------------------
+# To ADD a game: write its Activity class and its MenuActivity._icon_<key>
+# picture, then add ONE GameSpec row to GAME_SPECS below.  The scene index
+# (1..N, menu = 0), the card deck, the icons and the shuffle list are all
+# derived from this table.  To REMOVE a game: delete its row (and, if you
+# like, its CARD_ORDER entry / class / icon).  See DEVELOPING.md for details.
+
+
+class GameSpec:
+    """Catalogue entry for one activity.
+
+    key  card label, and the lookup key for App.scene_by_key / App.index_of()
+    cls  Activity subclass (one instance is created at start-up)
+    fill card top stripe and iris-wipe colour
+    edge card border colour
+    bgm  looping music track (0..5), copied onto the scene as scene.bgm
+    """
+
+    __slots__ = ("key", "cls", "fill", "edge", "bgm", "icon")
+
+    def __init__(self, key, cls, fill, edge, bgm=0):
+        self.key = key
+        self.cls = cls
+        self.fill = fill
+        self.edge = edge
+        self.bgm = bgm
+        self.icon = "_icon_" + key.lower()
+
+
+GAME_SPECS = (
+    GameSpec("POKE", PokeActivity, PINK, CRIMSON, bgm=0),
+    GameSpec("BALLOONS", BalloonActivity, YELLOW, BROWN, bgm=1),
+    GameSpec("SCRIBBLE", ScribbleActivity, MINT, TEAL, bgm=0),
+    GameSpec("BUBBLES", WashActivity, SLATE, NAVY, bgm=4),
+    GameSpec("BLOCKS", BlocksActivity, YELLOW, MAROON, bgm=1),
+    GameSpec("MUSIC", MusicActivity, PURPLE, NAVY, bgm=0),
+    GameSpec("PEEKABOO", PeekabooActivity, MINT, NAVY, bgm=0),
+    GameSpec("COLORING", ColoringActivity, PINK, PURPLE, bgm=0),
+    GameSpec("MOLE", MoleActivity, BROWN, MAROON, bgm=1),
+    GameSpec("TARGET", TargetActivity, CRIMSON, NAVY, bgm=1),
+    GameSpec("AQUARIUM", AquariumActivity, SLATE, NAVY, bgm=0),
+    GameSpec("DRIVE", DriveActivity, YELLOW, MAROON, bgm=0),
+    GameSpec("SHAPES", ShapesActivity, GRAY, PURPLE, bgm=0),
+    GameSpec("GARDEN", GardenActivity, PINK, TEAL, bgm=4),
+    GameSpec("ROLL", RollActivity, SLATE, MAROON, bgm=1),
+    GameSpec("PUCHI", PuchiActivity, YELLOW, PURPLE, bgm=1),
+    GameSpec("DANCE", DanceActivity, PURPLE, CRIMSON, bgm=3),
+    GameSpec("SLIDE", SlideActivity, SLATE, TEAL, bgm=0),
+    GameSpec("DOKO", DokoActivity, MINT, PURPLE, bgm=5),
+    GameSpec("FIREWORKS", FireworksActivity, NAVY, MAROON, bgm=2),
+    GameSpec("SWING", SwingActivity, MINT, MAROON, bgm=3),
+    GameSpec("TRAIN", TrainActivity, PINK, NAVY, bgm=3),
+    GameSpec("PICNIC", PicnicActivity, YELLOW, TEAL, bgm=0),
+    GameSpec("SNOWMAN", SnowmanActivity, SLATE, PURPLE, bgm=3),
+    GameSpec("KAZU", KazuActivity, CREAM, BROWN, bgm=1),
+    GameSpec("COUNT", CountActivity, PINK, PURPLE, bgm=1),
+    GameSpec("COLOR", ColorActivity, MINT, MAROON, bgm=1),
+    GameSpec("LETTER", LetterActivity, YELLOW, TEAL, bgm=1),
+    GameSpec("PINBALL", PinballActivity, SLATE, NAVY, bgm=1),
+    GameSpec("CATCH", CatchActivity, MINT, BROWN, bgm=4),
+    GameSpec("ICE", IceActivity, PINK, BROWN, bgm=1),
+    GameSpec("PIZZA", PizzaActivity, YELLOW, CRIMSON, bgm=1),
+    GameSpec("BOWLING", BowlingActivity, CREAM, NAVY, bgm=5),
+    GameSpec("DOMINO", DominoActivity, PURPLE, NAVY, bgm=1),
+    GameSpec("FROG", FrogActivity, MINT, TEAL, bgm=1),
+    GameSpec("EGG", EggActivity, YELLOW, BROWN, bgm=1),
+    GameSpec("TEETH", TeethActivity, PINK, NAVY, bgm=2),
+    GameSpec("FISHING", FishingActivity, SLATE, TEAL, bgm=2),
+    GameSpec("STARS", StarsActivity, NAVY, PURPLE, bgm=2),
+    GameSpec("RAINBOW", RainbowActivity, CREAM, PURPLE, bgm=2),
+    GameSpec("ROCKET", RocketActivity, SLATE, CRIMSON, bgm=2),
+    GameSpec("ROBOT", RobotActivity, GRAY, NAVY, bgm=3),
+    GameSpec("PIANO", PianoActivity, PURPLE, BROWN, bgm=1),
+    GameSpec("MAGIC", MagicActivity, PURPLE, CRIMSON, bgm=1),
+    GameSpec("DOLPHIN", DolphinActivity, SLATE, NAVY, bgm=2),
+    GameSpec("TRAMPOLINE", TrampolineActivity, MINT, CRIMSON, bgm=1),
+    GameSpec("PANCAKE", PancakeActivity, YELLOW, MAROON, bgm=1),
+    GameSpec("CUCKOO", CuckooActivity, BROWN, MAROON, bgm=2),
+    GameSpec("CURLING", CurlingActivity, SLATE, TEAL, bgm=5),
+    GameSpec("BASKET", BasketActivity, BROWN, NAVY, bgm=4),
+    GameSpec("CANNON", CannonActivity, GRAY, MAROON, bgm=5),
+    GameSpec("RING", RingActivity, MINT, PURPLE, bgm=4),
+)
+
+
+def _cards_from_catalogue(card_order):
+    """Build MenuActivity.TILES / ICONS from GAME_SPECS and a card order.
+
+    Keys missing from card_order are appended in catalogue order; keys that
+    are not in the catalogue are ignored.  This keeps the menu working when a
+    game is added or removed without touching CARD_ORDER.
+    """
+    by_key = {spec.key: spec for spec in GAME_SPECS}
+    scene_of = {spec.key: i + 1 for i, spec in enumerate(GAME_SPECS)}
+    ordered = []
+    seen = set()
+    for key in card_order:
+        spec = by_key.get(key)
+        if spec is not None and key not in seen:
+            ordered.append(spec)
+            seen.add(key)
+    for spec in GAME_SPECS:
+        if spec.key not in seen:
+            ordered.append(spec)
+            seen.add(spec.key)
+    tiles = tuple((s.key, scene_of[s.key], s.fill, s.edge) for s in ordered)
+    icons = tuple(s.icon for s in ordered)
+    return tiles, icons
+
+
+# ---------------------------------------------------------------------------
+# Menu: a swipeable deck of big picture cards, built from GAME_SPECS
 # ---------------------------------------------------------------------------
 
 
@@ -12705,61 +12775,18 @@ class MenuActivity(Activity):
     FLICK_MIN = 24.0
     SNAP_K = 13.0
     HINT_DELAY = 1.6
-    # (label, scene index, card / wipe colour, border colour)
-    TILES = (
-        ("POKE", 1, PINK, CRIMSON),
-        ("BALLOONS", 2, YELLOW, BROWN),
-        ("SCRIBBLE", 3, MINT, TEAL),
-        ("BUBBLES", 4, SLATE, NAVY),
-        ("BLOCKS", 5, YELLOW, MAROON),
-        ("MUSIC", 6, PURPLE, NAVY),
-        ("PEEKABOO", 7, MINT, NAVY),
-        ("PINBALL", 29, SLATE, NAVY),
-        ("MOLE", 9, BROWN, MAROON),
-        ("TARGET", 10, CRIMSON, NAVY),
-        ("AQUARIUM", 11, SLATE, NAVY),
-        ("ICE", 31, PINK, BROWN),
-        ("SHAPES", 13, GRAY, PURPLE),
-        ("GARDEN", 14, PINK, TEAL),
-        ("ROLL", 15, SLATE, MAROON),
-        ("KAZU", 25, CREAM, BROWN),
-        ("DANCE", 17, PURPLE, CRIMSON),
-        ("SLIDE", 18, SLATE, TEAL),
-        ("DOKO", 19, MINT, PURPLE),
-        ("FIREWORKS", 20, NAVY, MAROON),
-        ("SWING", 21, MINT, MAROON),
-        ("TRAIN", 22, PINK, NAVY),
-        ("PICNIC", 23, YELLOW, TEAL),
-        ("SNOWMAN", 24, SLATE, PURPLE),
-        ("PUCHI", 16, YELLOW, PURPLE),
-        ("COUNT", 26, PINK, PURPLE),
-        ("COLOR", 27, MINT, MAROON),
-        ("LETTER", 28, YELLOW, TEAL),
-        ("COLORING", 8, PINK, PURPLE),
-        ("CATCH", 30, MINT, BROWN),
-        ("DRIVE", 12, YELLOW, MAROON),
-        ("PIZZA", 32, YELLOW, CRIMSON),
-        ("BOWLING", 33, CREAM, NAVY),
-        ("DOMINO", 34, PURPLE, NAVY),
-        ("FROG", 35, MINT, TEAL),
-        ("EGG", 36, YELLOW, BROWN),
-        ("TEETH", 37, PINK, NAVY),
-        ("FISHING", 38, SLATE, TEAL),
-        ("STARS", 39, NAVY, PURPLE),
-        ("RAINBOW", 40, CREAM, PURPLE),
-        ("ROCKET", 41, SLATE, CRIMSON),
-        ("ROBOT", 42, GRAY, NAVY),
-        ("PIANO", 43, PURPLE, BROWN),
-        ("MAGIC", 44, PURPLE, CRIMSON),
-        ("DOLPHIN", 45, SLATE, NAVY),
-        ("TRAMPOLINE", 46, MINT, CRIMSON),
-        ("PANCAKE", 47, YELLOW, MAROON),
-        ("CUCKOO", 48, BROWN, MAROON),
-        ("CURLING", 49, SLATE, TEAL),
-        ("BASKET", 50, BROWN, NAVY),
-        ("CANNON", 51, GRAY, MAROON),
-        ("RING", 52, MINT, PURPLE),
+    # Card deck order (keys from GAME_SPECS).  Any game not listed here is
+    # appended in catalogue order, so a new game still gets a card.
+    CARD_ORDER = (
+        "POKE", "BALLOONS", "SCRIBBLE", "BUBBLES", "BLOCKS", "MUSIC", "PEEKABOO", "PINBALL",
+        "MOLE", "TARGET", "AQUARIUM", "ICE", "SHAPES", "GARDEN", "ROLL", "KAZU",
+        "DANCE", "SLIDE", "DOKO", "FIREWORKS", "SWING", "TRAIN", "PICNIC", "SNOWMAN",
+        "PUCHI", "COUNT", "COLOR", "LETTER", "COLORING", "CATCH", "DRIVE", "PIZZA",
+        "BOWLING", "DOMINO", "FROG", "EGG", "TEETH", "FISHING", "STARS", "RAINBOW",
+        "ROCKET", "ROBOT", "PIANO", "MAGIC", "DOLPHIN", "TRAMPOLINE", "PANCAKE", "CUCKOO",
+        "CURLING", "BASKET", "CANNON", "RING",
     )
+    TILES, ICONS = _cards_from_catalogue(CARD_ORDER)
 
     def setup(self):
         self.n_pages = (len(self.TILES) + self.PER_PAGE - 1) // self.PER_PAGE
@@ -14165,19 +14192,6 @@ class MenuActivity(Activity):
         sparkle(cx + 14, cy + 3, YELLOW, 2, g=g)
         sparkle(cx - 15, cy + 4, WHITE, 1, g=g)
 
-    ICONS = ("_icon_poke", "_icon_balloons", "_icon_scribble", "_icon_bubbles",
-             "_icon_blocks", "_icon_music", "_icon_peekaboo", "_icon_pinball",
-             "_icon_mole", "_icon_target", "_icon_aquarium", "_icon_ice",
-             "_icon_shapes", "_icon_garden", "_icon_roll", "_icon_kazu",
-             "_icon_dance", "_icon_slide", "_icon_doko", "_icon_fireworks",
-             "_icon_swing", "_icon_train", "_icon_picnic", "_icon_snowman",
-             "_icon_puchi", "_icon_count", "_icon_color", "_icon_letter",
-             "_icon_coloring", "_icon_catch", "_icon_drive", "_icon_pizza",
-             "_icon_bowling", "_icon_domino", "_icon_frog", "_icon_egg",
-             "_icon_teeth", "_icon_fishing", "_icon_stars", "_icon_rainbow",
-             "_icon_rocket", "_icon_robot", "_icon_piano", "_icon_magic",
-             "_icon_dolphin", "_icon_trampoline", "_icon_pancake", "_icon_cuckoo",
-             "_icon_curling", "_icon_basket", "_icon_cannon", "_icon_ring")
 
 
 # ---------------------------------------------------------------------------
@@ -14220,61 +14234,16 @@ class App:
 
         self.menu = MenuActivity(self)
         # scene indices: 0 menu, 1..52 (the menu card order is set by TILES)
-        self.scenes = [
-            self.menu,
-            PokeActivity(self),
-            BalloonActivity(self),
-            ScribbleActivity(self),
-            WashActivity(self),
-            BlocksActivity(self),
-            MusicActivity(self),
-            PeekabooActivity(self),
-            ColoringActivity(self),
-            MoleActivity(self),
-            TargetActivity(self),
-            AquariumActivity(self),
-            DriveActivity(self),
-            ShapesActivity(self),
-            GardenActivity(self),
-            RollActivity(self),
-            PuchiActivity(self),
-            DanceActivity(self),
-            SlideActivity(self),
-            DokoActivity(self),
-            FireworksActivity(self),
-            SwingActivity(self),
-            TrainActivity(self),
-            PicnicActivity(self),
-            SnowmanActivity(self),
-            KazuActivity(self),
-            CountActivity(self),
-            ColorActivity(self),
-            LetterActivity(self),
-            PinballActivity(self),
-            CatchActivity(self),
-            IceActivity(self),
-            PizzaActivity(self),
-            BowlingActivity(self),
-            DominoActivity(self),
-            FrogActivity(self),
-            EggActivity(self),
-            TeethActivity(self),
-            FishingActivity(self),
-            StarsActivity(self),
-            RainbowActivity(self),
-            RocketActivity(self),
-            RobotActivity(self),
-            PianoActivity(self),
-            MagicActivity(self),
-            DolphinActivity(self),
-            TrampolineActivity(self),
-            PancakeActivity(self),
-            CuckooActivity(self),
-            CurlingActivity(self),
-            BasketActivity(self),
-            CannonActivity(self),
-            RingActivity(self),
-        ]
+        # scene indices: 0 menu, 1..N in GAME_SPECS order (one row per game)
+        self.scenes = [self.menu]
+        self.scene_by_key = {}
+        self.key_to_scene_index = {}
+        for i, spec in enumerate(GAME_SPECS, 1):
+            scene = spec.cls(self)
+            scene.bgm = spec.bgm
+            self.scenes.append(scene)
+            self.scene_by_key[spec.key] = scene
+            self.key_to_scene_index[spec.key] = i
         self.scene_index = 0
         self.scene = self.menu
 
@@ -14565,6 +14534,10 @@ class App:
                 pyxel.stop()
             except Exception:  # pragma: no cover
                 pass
+
+    def index_of(self, key):
+        """Scene index for a game's catalogue key (for example "BOWLING")."""
+        return self.key_to_scene_index[key]
 
     def next_scene_index(self):
         """Pick another activity: not the recent ones, and a fresh tune if possible."""
